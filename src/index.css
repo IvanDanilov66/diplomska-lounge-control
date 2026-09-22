@@ -1,1 +1,35 @@
-@import "tailwindcss";
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+
+  --color-page: #0f172a;
+  --color-fg: #f8fafc;
+  --color-muted: #94a3b8;
+  --color-accent: #3b82f6;
+  --color-accent-hover: #2563eb;
+  --color-danger: #ef4444;
+  --color-danger-hover: #dc2626;
+  --color-warning: #f59e0b;
+  --color-success: #10b981;
+  --color-card: rgb(30 41 59 / 0.7);
+  --color-border: rgb(255 255 255 / 0.1);
+}
+
+@layer base {
+  body {
+    @apply bg-page text-fg font-sans min-h-screen p-8 max-md:p-4;
+    background-image:
+      radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.15) 0px, transparent 50%),
+      radial-gradient(
+        at 100% 100%,
+        rgba(139, 92, 246, 0.15) 0px,
+        transparent 50%
+      );
+  }
+
+  #root {
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+}
