@@ -1,4 +1,4 @@
-export type ButtonVariant = 'primary' | 'danger' | 'ghost';
+export type ButtonVariant = 'primary' | 'danger' | 'ghost' | 'success';
 export type ButtonSize = 'md' | 'sm';
 
 const variantClasses: Record<ButtonVariant, string> = {
@@ -6,6 +6,7 @@ const variantClasses: Record<ButtonVariant, string> = {
     'bg-accent text-white hover:enabled:bg-accent-hover hover:enabled:-translate-y-0.5',
   danger: 'bg-danger text-white hover:enabled:bg-danger-hover',
   ghost: 'border border-border text-fg hover:enabled:bg-white/10',
+  success: 'border border-success text-success hover:enabled:bg-success/10',
 };
 
 const sizeClasses: Record<ButtonSize, string> = {

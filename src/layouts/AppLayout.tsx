@@ -19,15 +19,15 @@ const navItems = [
 export default function AppLayout() {
   return (
     <>
-      <header className="mb-8 flex items-center justify-between gap-4 max-lg:flex-col max-lg:items-stretch">
-        <Link to="/" className="flex items-center gap-3 max-lg:justify-center">
+      <header className="mb-8 flex items-center justify-between gap-4 max-xl:flex-col max-xl:items-stretch">
+        <Link to="/" className="flex items-center gap-3 max-xl:justify-center">
           <Gamepad2 size={36} className="text-blue-400" />
           <h1 className="whitespace-nowrap bg-linear-to-r from-blue-400 to-purple-400 bg-clip-text text-4xl font-extrabold text-transparent max-md:text-3xl">
             Lounge Control
           </h1>
         </Link>
 
-        <nav className="flex flex-wrap gap-4 max-lg:justify-center">
+        <nav className="flex flex-wrap gap-4 max-xl:justify-center">
           {navItems.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
