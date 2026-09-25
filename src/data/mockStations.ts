@@ -1,5 +1,4 @@
 import type { Station, TimerView } from '../types/station';
-import type { Tab } from '../types/tab';
 
 export const mockStations: Station[] = [
   { id: 's1', name: 'PS5 #1', type: 'PS5', pricePerMinute: 5, order: 0 },
@@ -55,8 +54,3 @@ export const idleTimer: TimerView = {
   billedMinutes: 0,
   tabId: null,
 };
-
-export const mockTabs: Tab[] = [
-  { id: 't1', customerName: 'Marko' },
-  { id: 't2', customerName: 'Ana' },
-];

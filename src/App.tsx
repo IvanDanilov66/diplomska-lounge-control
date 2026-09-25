@@ -6,6 +6,7 @@ import NotFoundPage from './pages/NotFoundPage';
 import RevenuePage from './pages/RevenuePage';
 import SettingsPage from './pages/SettingsPage';
 import StationsPage from './pages/StationsPage';
+import TabDetailPage from './pages/TabDetailPage';
 import TabsPage from './pages/TabsPage';
 
 function App() {
@@ -16,6 +17,7 @@ function App() {
       <Route element={<AppLayout />}>
         <Route index element={<StationsPage />} />
         <Route path="tabs" element={<TabsPage />} />
+        <Route path="tabs/:tabId" element={<TabDetailPage />} />
         <Route path="revenue" element={<RevenuePage />} />
         <Route path="calendar" element={<CalendarPage />} />
         <Route path="settings" element={<SettingsPage />} />

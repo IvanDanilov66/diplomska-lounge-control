@@ -1,11 +1,7 @@
 import StationCard from '../components/stations/StationCard';
 import Button from '../components/ui/Button';
-import {
-  idleTimer,
-  mockStations,
-  mockTabs,
-  mockTimers,
-} from '../data/mockStations';
+import { idleTimer, mockStations, mockTimers } from '../data/mockStations';
+import { mockTabs } from '../data/mockTabs';
 
 function scrollToStation(stationId: string) {
   document

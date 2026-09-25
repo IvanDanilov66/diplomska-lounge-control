@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatTimer, parseTimeInput } from './time';
+import { formatClockTime, formatTimer, parseTimeInput } from './time';
 
 describe('formatTimer', () => {
   it('shows minutes and seconds under an hour', () => {
@@ -12,6 +12,20 @@ describe('formatTimer', () => {
 
   it('adds hours when the time is one hour or more', () => {
     expect(formatTimer(3725)).toBe('1:02:05');
+  });
+});
+
+describe('formatClockTime', () => {
+  it('shows the time of day as HH:MM with leading zeros', () => {
+    expect(formatClockTime(new Date(2026, 8, 25, 9, 5).getTime())).toBe(
+      '09:05',
+    );
+  });
+
+  it('uses the 24-hour clock', () => {
+    expect(formatClockTime(new Date(2026, 8, 25, 18, 40).getTime())).toBe(
+      '18:40',
+    );
   });
 });
 
