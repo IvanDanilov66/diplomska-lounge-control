@@ -2,6 +2,7 @@ import StationCard from '../components/stations/StationCard';
 import Button from '../components/ui/Button';
 import { idleTimer, mockStations, mockTimers } from '../data/mockStations';
 import { mockTabs } from '../data/mockTabs';
+import { sortByOrder } from '../utils/station';
 
 function scrollToStation(stationId: string) {
   document
@@ -10,7 +11,7 @@ function scrollToStation(stationId: string) {
 }
 
 export default function StationsPage() {
-  const stations = [...mockStations].sort((a, b) => a.order - b.order);
+  const stations = sortByOrder(mockStations);
   const activeStations = stations.filter(
     (station) => mockTimers[station.id]?.isRunning,
   );
