@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router';
 import AppLayout from './layouts/AppLayout';
+import CalendarDayPage from './pages/CalendarDayPage';
 import CalendarPage from './pages/CalendarPage';
 import LoginPage from './pages/LoginPage';
 import NotFoundPage from './pages/NotFoundPage';
@@ -20,6 +21,7 @@ function App() {
         <Route path="tabs/:tabId" element={<TabDetailPage />} />
         <Route path="revenue" element={<RevenuePage />} />
         <Route path="calendar" element={<CalendarPage />} />
+        <Route path="calendar/:date" element={<CalendarDayPage />} />
         <Route path="settings" element={<SettingsPage />} />
       </Route>
 

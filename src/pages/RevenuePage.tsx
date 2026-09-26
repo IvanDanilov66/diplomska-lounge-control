@@ -6,9 +6,11 @@ import SalesTable from '../components/revenue/SalesTable';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import Panel from '../components/ui/Panel';
+import { mockBirthdays } from '../data/mockBirthdays';
 import { mockProducts } from '../data/mockProducts';
 import { mockSales } from '../data/mockSales';
 import { mockStations } from '../data/mockStations';
+import { getBirthdaySales } from '../utils/birthday';
 import { salesToCsv } from '../utils/csv';
 import { getBusinessDate } from '../utils/date';
 import { downloadTextFile } from '../utils/download';
@@ -18,10 +20,12 @@ export default function RevenuePage() {
   const [selectedDate, setSelectedDate] = useState(() =>
     getBusinessDate(new Date()),
   );
+  const [now] = useState(() => Date.now());
 
-  const daySales = getSalesForDate(mockSales, selectedDate).sort(
-    (a, b) => b.endedAt - a.endedAt,
-  );
+  const daySales = [
+    ...getSalesForDate(mockSales, selectedDate),
+    ...getBirthdaySales(mockBirthdays, selectedDate, now),
+  ].sort((a, b) => b.endedAt - a.endedAt);
 
   function handleExport() {
     downloadTextFile(

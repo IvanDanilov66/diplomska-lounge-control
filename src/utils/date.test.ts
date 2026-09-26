@@ -1,10 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { getBusinessDate, toDateKey } from './date';
+import { getBusinessDate, parseDateKey, toDateKey } from './date';
 
 describe('toDateKey', () => {
   it('formats a date as YYYY-MM-DD with leading zeros', () => {
     expect(toDateKey(new Date(2026, 0, 5))).toBe('2026-01-05');
   });
+});
+
+describe('parseDateKey', () => {
+  it('turns a valid key back into that date', () => {
+    const date = parseDateKey('2026-09-26');
+    expect(date && toDateKey(date)).toBe('2026-09-26');
+  });
+
+  it.each(['', 'hello', '2026-9-26', '26-09-2026', '2026-02-30', '2026-13-01'])(
+    'rejects "%s"',
+    (value) => {
+      expect(parseDateKey(value)).toBeNull();
+    },
+  );
 });
 
 describe('getBusinessDate', () => {

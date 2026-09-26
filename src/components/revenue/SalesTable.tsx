@@ -45,13 +45,17 @@ export default function SalesTable({ sales }: SalesTableProps) {
               {formatAmount(sale.amount)}
             </Td>
             <Td className="text-right">
-              <Button
-                variant="danger"
-                size="sm"
-                aria-label={`Delete ${sale.label}`}
-              >
-                <Trash2 size={16} />
-              </Button>
+              {sale.source === 'birthday' ? (
+                <span className="text-xs text-muted">Edit in calendar</span>
+              ) : (
+                <Button
+                  variant="danger"
+                  size="sm"
+                  aria-label={`Delete ${sale.label}`}
+                >
+                  <Trash2 size={16} />
+                </Button>
+              )}
             </Td>
           </tr>
         ))}
