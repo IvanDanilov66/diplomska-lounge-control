@@ -1,5 +1,5 @@
 export type ButtonVariant = 'primary' | 'danger' | 'ghost' | 'success';
-export type ButtonSize = 'md' | 'sm';
+export type ButtonSize = 'md' | 'sm' | 'icon';
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
@@ -12,6 +12,7 @@ const variantClasses: Record<ButtonVariant, string> = {
 const sizeClasses: Record<ButtonSize, string> = {
   md: 'px-6 py-3 text-sm',
   sm: 'px-3 py-1.5 text-xs',
+  icon: 'p-2',
 };
 
 export function buttonClasses(
