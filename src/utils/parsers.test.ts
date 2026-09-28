@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseProduct, parseStation } from './parsers';
+import { parseProduct, parseSale, parseStation } from './parsers';
 
 describe('parseProduct', () => {
   it('reads a valid product', () => {
@@ -51,5 +51,46 @@ describe('parseStation', () => {
     ['a missing name', { type: 'PS5', pricePerMinute: 5 }],
   ])('rejects %s', (_, data) => {
     expect(parseStation('s1', data)).toBeNull();
+  });
+});
+
+describe('parseSale', () => {
+  const valid = {
+    businessDate: '2026-09-28',
+    label: 'Coca-Cola',
+    category: 'products',
+    source: 'direct',
+    amount: 100,
+    durationMinutes: 0,
+    startedAt: 1000,
+    endedAt: 1000,
+    stationId: null,
+    customerName: null,
+    createdBy: 'u1',
+  };
+
+  it('reads a valid sale and leaves out fields the app does not use', () => {
+    expect(parseSale('x1', valid)).toEqual({
+      id: 'x1',
+      businessDate: '2026-09-28',
+      label: 'Coca-Cola',
+      category: 'products',
+      source: 'direct',
+      amount: 100,
+      durationMinutes: 0,
+      startedAt: 1000,
+      endedAt: 1000,
+      stationId: null,
+      customerName: null,
+    });
+  });
+
+  it.each([
+    ['an unknown category', { ...valid, category: 'food' }],
+    ['an unknown source', { ...valid, source: 'magic' }],
+    ['a missing amount', { ...valid, amount: undefined }],
+    ['an empty label', { ...valid, label: '' }],
+  ])('rejects %s', (_, data) => {
+    expect(parseSale('x1', data)).toBeNull();
   });
 });

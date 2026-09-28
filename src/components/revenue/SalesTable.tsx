@@ -15,9 +15,15 @@ const sourceLabels: Record<SaleSource, string> = {
 
 type SalesTableProps = {
   sales: Sale[];
+  isLoading: boolean;
+  onDelete: (sale: Sale) => void;
 };
 
-export default function SalesTable({ sales }: SalesTableProps) {
+export default function SalesTable({
+  sales,
+  isLoading,
+  onDelete,
+}: SalesTableProps) {
   return (
     <Table>
       <thead>
@@ -51,6 +57,7 @@ export default function SalesTable({ sales }: SalesTableProps) {
                 <Button
                   variant="danger"
                   size="sm"
+                  onClick={() => onDelete(sale)}
                   aria-label={`Delete ${sale.label}`}
                 >
                   <Trash2 size={16} />
@@ -59,10 +66,17 @@ export default function SalesTable({ sales }: SalesTableProps) {
             </Td>
           </tr>
         ))}
-        {sales.length === 0 && (
+        {!isLoading && sales.length === 0 && (
           <tr>
             <Td colSpan={6} className="text-center text-muted">
               No sales on this day.
+            </Td>
+          </tr>
+        )}
+        {isLoading && (
+          <tr>
+            <Td colSpan={6} className="text-center text-muted">
+              Loading…
             </Td>
           </tr>
         )}

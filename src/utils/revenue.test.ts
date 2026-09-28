@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Sale } from '../types/sale';
-import { getSalesForDate, sumAmounts, sumByCategory } from './revenue';
+import { sumAmounts, sumByCategory } from './revenue';
 
 function makeSale(overrides: Partial<Sale>): Sale {
   return {
@@ -18,19 +18,6 @@ function makeSale(overrides: Partial<Sale>): Sale {
     ...overrides,
   };
 }
-
-describe('getSalesForDate', () => {
-  it('keeps only the sales of the chosen business date', () => {
-    const sales = [
-      makeSale({ id: 'a', businessDate: '2026-09-25' }),
-      makeSale({ id: 'b', businessDate: '2026-09-24' }),
-      makeSale({ id: 'c', businessDate: '2026-09-25' }),
-    ];
-    expect(getSalesForDate(sales, '2026-09-25').map((sale) => sale.id)).toEqual(
-      ['a', 'c'],
-    );
-  });
-});
 
 describe('sumAmounts', () => {
   it('is 0 when there are no sales', () => {

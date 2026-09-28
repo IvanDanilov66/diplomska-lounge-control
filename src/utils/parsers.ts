@@ -1,7 +1,24 @@
 import type { Product } from '../types/product';
+import type { Sale, SaleCategory, SaleSource } from '../types/sale';
 import type { Station, StationType } from '../types/station';
 
 type DocumentData = Record<string, unknown>;
+
+const saleCategories: readonly string[] = [
+  'PS5',
+  'VR',
+  'PC',
+  'products',
+  'birthday',
+  'other',
+];
+const saleSources: readonly string[] = [
+  'timer',
+  'tab',
+  'direct',
+  'manual',
+  'birthday',
+];
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
@@ -13,6 +30,18 @@ function isValidAmount(value: unknown): value is number {
 
 function isStationType(value: unknown): value is StationType {
   return value === 'PS5' || value === 'VR' || value === 'PC';
+}
+
+function isSaleCategory(value: unknown): value is SaleCategory {
+  return typeof value === 'string' && saleCategories.includes(value);
+}
+
+function isSaleSource(value: unknown): value is SaleSource {
+  return typeof value === 'string' && saleSources.includes(value);
+}
+
+function toStringOrNull(value: unknown): string | null {
+  return typeof value === 'string' ? value : null;
 }
 
 export function parseProduct(id: string, data: DocumentData): Product | null {
@@ -36,5 +65,34 @@ export function parseStation(id: string, data: DocumentData): Station | null {
     type: data.type,
     pricePerMinute: data.pricePerMinute,
     order: typeof data.order === 'number' ? data.order : 0,
+  };
+}
+
+export function parseSale(id: string, data: DocumentData): Sale | null {
+  if (
+    typeof data.businessDate !== 'string' ||
+    !isNonEmptyString(data.label) ||
+    !isSaleCategory(data.category) ||
+    !isSaleSource(data.source) ||
+    !isValidAmount(data.amount) ||
+    typeof data.startedAt !== 'number' ||
+    typeof data.endedAt !== 'number'
+  ) {
+    return null;
+  }
+
+  return {
+    id,
+    businessDate: data.businessDate,
+    label: data.label,
+    category: data.category,
+    source: data.source,
+    amount: data.amount,
+    durationMinutes:
+      typeof data.durationMinutes === 'number' ? data.durationMinutes : 0,
+    startedAt: data.startedAt,
+    endedAt: data.endedAt,
+    stationId: toStringOrNull(data.stationId),
+    customerName: toStringOrNull(data.customerName),
   };
 }

@@ -23,9 +23,8 @@ service cloud.firestore {
 
     // ---------- Is the data valid? ----------
 
-    function hasExactly(fields) {
-      return request.resource.data.keys().hasAll(fields)
-        && request.resource.data.keys().hasOnly(fields);
+    function hasExactly(data, fields) {
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields);
     }
 
     function isValidName(value) {
@@ -34,6 +33,30 @@ service cloud.firestore {
 
     function isValidAmount(value) {
       return value is number && value >= 0 && value <= 100000;
+    }
+
+    function isValidDateKey(value) {
+      return value is string && value.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isOptionalText(value) {
+      return value == null || (value is string && value.size() <= 100);
+    }
+
+    function isValidSale(sale) {
+      return hasExactly(sale, ['businessDate', 'label', 'category', 'source', 'amount', 'durationMinutes',
+                               'startedAt', 'endedAt', 'stationId', 'customerName', 'createdBy'])
+        && sale.createdBy == request.auth.uid
+        && isValidDateKey(sale.businessDate)
+        && sale.label is string && sale.label.size() > 0 && sale.label.size() <= 100
+        && sale.category in ['PS5', 'VR', 'PC', 'products', 'other']
+        && sale.source in ['timer', 'tab', 'direct', 'manual']
+        && isValidAmount(sale.amount)
+        && sale.durationMinutes is int && sale.durationMinutes >= 0
+        && sale.startedAt is int
+        && sale.endedAt is int
+        && isOptionalText(sale.stationId)
+        && isOptionalText(sale.customerName);
     }
 
     // ---------- Collections ----------
@@ -45,7 +68,7 @@ service cloud.firestore {
     match /products/{productId} {
       allow read: if isStaff();
       allow create, update: if isAdmin()
-        && hasExactly(['name', 'price'])
+        && hasExactly(request.resource.data, ['name', 'price'])
         && isValidName(request.resource.data.name)
         && isValidAmount(request.resource.data.price);
       allow delete: if isAdmin();
@@ -54,12 +77,18 @@ service cloud.firestore {
     match /stations/{stationId} {
       allow read: if isStaff();
       allow create, update: if isAdmin()
-        && hasExactly(['name', 'type', 'pricePerMinute', 'order'])
+        && hasExactly(request.resource.data, ['name', 'type', 'pricePerMinute', 'order'])
         && isValidName(request.resource.data.name)
         && request.resource.data.type in ['PS5', 'VR', 'PC']
         && isValidAmount(request.resource.data.pricePerMinute)
         && request.resource.data.order is int;
       allow delete: if isAdmin();
+    }
+
+    match /sales/{saleId} {
+      allow read: if isStaff();
+      allow create: if isStaff() && isValidSale(request.resource.data);
+      allow delete: if isStaff();
     }
   }
 }

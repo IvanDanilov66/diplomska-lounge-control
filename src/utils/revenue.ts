@@ -1,9 +1,5 @@
 import type { Sale, SaleCategory } from '../types/sale';
 
-export function getSalesForDate(sales: Sale[], businessDate: string): Sale[] {
-  return sales.filter((sale) => sale.businessDate === businessDate);
-}
-
 export function sumAmounts(sales: Sale[]): number {
   return sales.reduce((sum, sale) => sum + sale.amount, 0);
 }

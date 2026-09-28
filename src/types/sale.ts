@@ -21,3 +21,5 @@ export type Sale = {
   stationId: string | null;
   customerName: string | null;
 };
+
+export type NewSale = Omit<Sale, 'id'>;
