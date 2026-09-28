@@ -2,6 +2,7 @@ import type { Product } from '../types/product';
 import type { Sale, SaleCategory, SaleSource } from '../types/sale';
 import type { Station, StationType } from '../types/station';
 import { parseSession } from './timer';
+import type { Birthday } from '../types/birthday';
 
 type DocumentData = Record<string, unknown>;
 
@@ -43,6 +44,14 @@ function isSaleSource(value: unknown): value is SaleSource {
 
 function toStringOrNull(value: unknown): string | null {
   return typeof value === 'string' ? value : null;
+}
+
+function toText(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+function isPositiveInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0;
 }
 
 export function parseProduct(id: string, data: DocumentData): Product | null {
@@ -102,5 +111,30 @@ export function parseSale(id: string, data: DocumentData): Sale | null {
     stationId: toStringOrNull(data.stationId),
     productId: toStringOrNull(data.productId),
     customerName: toStringOrNull(data.customerName),
+  };
+}
+
+export function parseBirthday(id: string, data: DocumentData): Birthday | null {
+  if (
+    typeof data.startsAt !== 'number' ||
+    !isNonEmptyString(data.parentName) ||
+    !isNonEmptyString(data.childName) ||
+    !isPositiveInteger(data.childAge) ||
+    !isPositiveInteger(data.childCount)
+  ) {
+    return null;
+  }
+
+  return {
+    id,
+    startsAt: data.startsAt,
+    parentName: data.parentName,
+    phone: toText(data.phone),
+    childName: data.childName,
+    childAge: data.childAge,
+    childCount: data.childCount,
+    present3d: toText(data.present3d),
+    description: toText(data.description),
+    createdBy: toText(data.createdBy),
   };
 }

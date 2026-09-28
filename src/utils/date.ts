@@ -26,3 +26,21 @@ export function getBusinessDate(date: Date): string {
 
   return toDateKey(shifted);
 }
+
+export type TimeRange = {
+  start: number;
+  end: number;
+};
+
+export function getDayRange(dateKey: string, startHour = 0): TimeRange {
+  const [year, month, day] = dateKey.split('-').map(Number);
+
+  return {
+    start: new Date(year, month - 1, day, startHour).getTime(),
+    end: new Date(year, month - 1, day + 1, startHour).getTime(),
+  };
+}
+
+export function getBusinessDayRange(dateKey: string): TimeRange {
+  return getDayRange(dateKey, BUSINESS_DAY_START_HOUR);
+}

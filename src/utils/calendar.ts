@@ -1,4 +1,4 @@
-import { toDateKey } from './date';
+import { toDateKey, type TimeRange } from './date';
 
 export function getCalendarDays(
   year: number,
@@ -24,4 +24,11 @@ export function parseMonthKey(value: string | null): Date | null {
   if (month < 1 || month > 12) return null;
 
   return new Date(year, month - 1, 1);
+}
+
+export function getMonthRange(year: number, monthIndex: number): TimeRange {
+  return {
+    start: new Date(year, monthIndex, 1).getTime(),
+    end: new Date(year, monthIndex + 1, 1).getTime(),
+  };
 }

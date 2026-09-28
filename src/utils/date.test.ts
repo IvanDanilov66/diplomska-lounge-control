@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { getBusinessDate, parseDateKey, toDateKey } from './date';
+import {
+  getBusinessDate,
+  getBusinessDayRange,
+  getDayRange,
+  parseDateKey,
+  toDateKey,
+} from './date';
 
 describe('toDateKey', () => {
   it('formats a date as YYYY-MM-DD with leading zeros', () => {
@@ -46,5 +52,27 @@ describe('getBusinessDate', () => {
     const input = new Date(2026, 8, 25, 1, 0);
     getBusinessDate(input);
     expect(input.getDate()).toBe(25);
+  });
+});
+
+describe('getDayRange', () => {
+  it('goes from midnight to the next midnight', () => {
+    expect(getDayRange('2026-09-26')).toEqual({
+      start: new Date(2026, 8, 26).getTime(),
+      end: new Date(2026, 8, 27).getTime(),
+    });
+  });
+
+  it('crosses into the next month', () => {
+    expect(getDayRange('2026-09-30').end).toBe(new Date(2026, 9, 1).getTime());
+  });
+});
+
+describe('getBusinessDayRange', () => {
+  it('goes from 02:00 to 02:00 the next day', () => {
+    expect(getBusinessDayRange('2026-09-26')).toEqual({
+      start: new Date(2026, 8, 26, 2).getTime(),
+      end: new Date(2026, 8, 27, 2).getTime(),
+    });
   });
 });

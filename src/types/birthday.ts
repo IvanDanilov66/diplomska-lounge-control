@@ -1,7 +1,6 @@
 export type Birthday = {
   id: string;
-  date: string;
-  time: string;
+  startsAt: number;
   parentName: string;
   phone: string;
   childName: string;
@@ -9,4 +8,7 @@ export type Birthday = {
   childCount: number;
   present3d: string;
   description: string;
+  createdBy: string;
 };
+
+export type BirthdayInput = Omit<Birthday, 'id' | 'createdBy'>;

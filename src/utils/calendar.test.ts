@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { getCalendarDays, parseMonthKey, toMonthKey } from './calendar';
+import {
+  getCalendarDays,
+  getMonthRange,
+  parseMonthKey,
+  toMonthKey,
+} from './calendar';
 
 describe('getCalendarDays', () => {
   it('adds one blank before a month that starts on Tuesday', () => {
@@ -42,4 +47,13 @@ describe('parseMonthKey', () => {
       expect(parseMonthKey(value)).toBeNull();
     },
   );
+});
+
+describe('getMonthRange', () => {
+  it('goes from the 1st of the month to the 1st of the next month', () => {
+    expect(getMonthRange(2026, 11)).toEqual({
+      start: new Date(2026, 11, 1).getTime(),
+      end: new Date(2027, 0, 1).getTime(),
+    });
+  });
 });

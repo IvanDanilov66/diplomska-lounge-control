@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { parseProduct, parseSale, parseStation } from './parsers';
+import {
+  parseBirthday,
+  parseProduct,
+  parseSale,
+  parseStation,
+} from './parsers';
 
 describe('parseProduct', () => {
   it('reads a valid product', () => {
@@ -131,5 +136,44 @@ describe('parseSale', () => {
     ['an empty label', { ...valid, label: '' }],
   ])('rejects %s', (_, data) => {
     expect(parseSale('x1', data)).toBeNull();
+  });
+});
+
+describe('parseBirthday', () => {
+  const valid = {
+    startsAt: 1000,
+    parentName: 'Elena',
+    phone: '070 123 456',
+    childName: 'Mila',
+    childAge: 7,
+    childCount: 18,
+    present3d: 'Unicorn',
+    description: '',
+    createdBy: 'u1',
+  };
+
+  it('reads a valid booking', () => {
+    expect(parseBirthday('b1', valid)).toEqual({ id: 'b1', ...valid });
+  });
+
+  it('treats missing optional texts as empty', () => {
+    const birthday = parseBirthday('b1', {
+      startsAt: 1000,
+      parentName: 'Elena',
+      childName: 'Mila',
+      childAge: 7,
+      childCount: 18,
+    });
+    expect(birthday?.phone).toBe('');
+    expect(birthday?.description).toBe('');
+  });
+
+  it.each([
+    ['an old date + time booking', { ...valid, startsAt: undefined }],
+    ['an empty child name', { ...valid, childName: '' }],
+    ['a half child count', { ...valid, childCount: 2.5 }],
+    ['an age as text', { ...valid, childAge: '7' }],
+  ])('rejects %s', (_, data) => {
+    expect(parseBirthday('b1', data)).toBeNull();
   });
 });
