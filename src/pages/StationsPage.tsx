@@ -1,3 +1,4 @@
+import { Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useCurrentUser } from '../auth/AuthContext';
 import StationCard, {
@@ -11,6 +12,7 @@ import ReasonDialog, {
 import { useServerNow } from '../hooks/useServerNow';
 import { useStations } from '../hooks/useStations';
 import { useTabs } from '../hooks/useTabs';
+import { useTimerSounds } from '../hooks/useTimerSounds';
 import { serverNow } from '../services/serverClock';
 import {
   changeSession,
@@ -50,6 +52,7 @@ export default function StationsPage() {
   const stations = useStations();
   const tabs = useTabs();
   const now = useServerNow();
+  const { soundOn, toggleSound } = useTimerSounds(stations.data, now);
   const [error, setError] = useState('');
   const [reasonRequest, setReasonRequest] = useState<ReasonRequest | null>(
     null,
@@ -162,8 +165,21 @@ export default function StationsPage() {
 
   return (
     <>
-      <div className="mb-4">
-        <FormError message={error || (stations.error ?? '')} />
+      <div className="mb-4 flex items-start justify-between gap-4">
+        <div className="flex-1">
+          <FormError message={error || (stations.error ?? '')} />
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="shrink-0"
+          onClick={toggleSound}
+          aria-pressed={soundOn}
+          title={soundOn ? 'Turn timer sounds off' : 'Turn timer sounds on'}
+        >
+          {soundOn ? <Volume2 size={16} /> : <VolumeX size={16} />}
+          Sound {soundOn ? 'on' : 'off'}
+        </Button>
       </div>
 
       {activeStations.length > 0 && (
