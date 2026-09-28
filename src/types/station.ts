@@ -9,6 +9,7 @@ export type StationSession = {
   runningSince: number | null;
   elapsedMs: number;
   tabId: string | null;
+  logCount: number;
 };
 
 export type Station = {

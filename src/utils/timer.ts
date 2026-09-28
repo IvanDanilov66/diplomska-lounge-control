@@ -1,10 +1,17 @@
+import type { TimerAuditAction } from '../types/audit';
 import type { NewSale } from '../types/sale';
 import type { Station, StationSession, TimerView } from '../types/station';
 import type { TabItem } from '../types/tab';
 import { getBusinessDate } from './date';
 import { calculateTimePrice } from './pricing';
+import type { SaleChanges } from './saleEdit';
+import { formatClockTime } from './time';
 
 const MINUTE = 60 * 1000;
+
+// Changes smaller than this are not "shortening" (network delay, rounding).
+// firestore.rules uses the same 60000 ms.
+export const SHORTEN_TOLERANCE_MS = MINUTE;
 
 export const idleTimer: TimerView = {
   mode: null,
@@ -93,13 +100,15 @@ export function addMinutes(
       runningSince: now,
       elapsedMs: 0,
       tabId,
+      logCount: 0,
     };
   }
 
   if (session.mode === 'stopwatch') {
     return {
       ...session,
-      elapsedMs: Math.max(0, session.elapsedMs + minutes * MINUTE),
+      elapsedMs: Math.max(0, getElapsedMs(session, now) + minutes * MINUTE),
+      runningSince: session.runningSince === null ? null : now,
     };
   }
 
@@ -120,6 +129,7 @@ export function startStopwatch(
     runningSince: now,
     elapsedMs: 0,
     tabId,
+    logCount: 0,
   };
 }
 
@@ -170,6 +180,103 @@ export function resolveStartTime(time: string, now: number): number | null {
   }
 
   return start.getTime();
+}
+
+// ---------- Changes that need a reason ----------
+
+export function isShortened(
+  before: StationSession,
+  after: StationSession,
+  now: number,
+): boolean {
+  return (
+    after.plannedMinutes < before.plannedMinutes ||
+    getElapsedMs(after, now) < getElapsedMs(before, now) - SHORTEN_TOLERANCE_MS
+  );
+}
+
+export function isStoppedEarly(session: StationSession, now: number): boolean {
+  return (
+    session.mode === 'countdown' &&
+    getRemainingMs(session, now) > SHORTEN_TOLERANCE_MS
+  );
+}
+
+export function describeTimerChange(
+  before: StationSession,
+  after: StationSession | null,
+  now: number,
+): { action: TimerAuditAction; detail: string } {
+  if (after === null) {
+    const minutesLeft = Math.ceil(getRemainingMs(before, now) / MINUTE);
+    return {
+      action: 'timer-stop',
+      detail: `Stopped with ${minutesLeft} min left`,
+    };
+  }
+
+  if (after.startedAt > before.startedAt) {
+    return {
+      action: 'timer-start-later',
+      detail: `Start ${formatClockTime(before.startedAt)} → ${formatClockTime(after.startedAt)}`,
+    };
+  }
+
+  const removedMinutes =
+    before.mode === 'countdown'
+      ? before.plannedMinutes - after.plannedMinutes
+      : Math.round(
+          (getElapsedMs(before, now) - getElapsedMs(after, now)) / MINUTE,
+        );
+
+  return {
+    action: 'timer-remove-time',
+    detail: `Removed ${removedMinutes} min`,
+  };
+}
+
+export function getTimerAuditId(
+  stationId: string,
+  before: StationSession,
+  after: StationSession | null,
+): string {
+  return after === null
+    ? `${stationId}_${before.startedAt}_stop`
+    : `${stationId}_${after.startedAt}_${after.logCount}`;
+}
+
+function toBilled(
+  station: Station,
+  session: StationSession,
+  now: number,
+): SaleChanges {
+  const minutes = getBilledMinutes(session, now);
+
+  return {
+    amount: calculateTimePrice(minutes, station.pricePerMinute),
+    durationMinutes: minutes,
+  };
+}
+
+export function createTimerAuditEntry(
+  station: Station,
+  before: StationSession,
+  after: StationSession | null,
+  now: number,
+  reason: string,
+) {
+  const { action, detail } = describeTimerChange(before, after, now);
+
+  return {
+    action,
+    saleId: `${station.id}_${before.startedAt}`,
+    saleLabel: station.name,
+    businessDate: getBusinessDate(new Date(before.startedAt)),
+    before: toBilled(station, before, now),
+    after: toBilled(station, after ?? before, now),
+    detail,
+    reason,
+  };
 }
 
 // ---------- Turning a finished session into money ----------
@@ -241,5 +348,6 @@ export function parseSession(value: unknown): StationSession | null {
     runningSince: data.runningSince,
     elapsedMs: data.elapsedMs,
     tabId: typeof data.tabId === 'string' ? data.tabId : null,
+    logCount: typeof data.logCount === 'number' ? data.logCount : 0,
   };
 }

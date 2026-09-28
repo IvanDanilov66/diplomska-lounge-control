@@ -2,9 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { Station, StationSession } from '../types/station';
 import {
   addMinutes,
+  createTimerAuditEntry,
+  describeTimerChange,
   getSessionEndTime,
+  getTimerAuditId,
   getTimerView,
   isFinished,
+  isShortened,
+  isStoppedEarly,
   parseSession,
   pause,
   resolveStartTime,
@@ -89,6 +94,19 @@ describe('adding and removing time', () => {
 
   it('removes minutes but never below 0', () => {
     expect(addMinutes(countdown(30), -40, t0, null)?.plannedMinutes).toBe(0);
+  });
+
+  it('removes minutes from a running stopwatch', () => {
+    const now = t0 + 30 * MINUTE;
+    const session = addMinutes(
+      startStopwatch(t0, null),
+      -10,
+      now,
+      null,
+    ) as StationSession;
+
+    expect(getTimerView(session, now).seconds).toBe(20 * 60);
+    expect(getTimerView(session, now + MINUTE).seconds).toBe(21 * 60);
   });
 
   it('moves a stopwatch forward', () => {
@@ -202,9 +220,123 @@ describe('turning a session into money', () => {
   });
 });
 
+describe('changes that need a reason', () => {
+  it('counts removing minutes from a countdown as shortening', () => {
+    const before = countdown(30);
+    const after = addMinutes(before, -10, t0, null) as StationSession;
+
+    expect(isShortened(before, after, t0)).toBe(true);
+  });
+
+  it('counts a later start time as shortening', () => {
+    const before = countdown(30);
+    const after = setStartTime(before, t0 + 5 * MINUTE, t0 + 10 * MINUTE);
+
+    expect(isShortened(before, after, t0 + 10 * MINUTE)).toBe(true);
+  });
+
+  it('counts removing minutes from a stopwatch as shortening', () => {
+    const before = startStopwatch(t0, null);
+    const now = t0 + 30 * MINUTE;
+    const after = addMinutes(before, -10, now, null) as StationSession;
+
+    expect(isShortened(before, after, now)).toBe(true);
+  });
+
+  it('does not count adding time, pausing or an earlier start', () => {
+    const before = countdown(30);
+    const now = t0 + 10 * MINUTE;
+
+    expect(isShortened(before, addMinutes(before, 5, now, null)!, now)).toBe(
+      false,
+    );
+    expect(isShortened(before, pause(before, now), now)).toBe(false);
+    expect(
+      isShortened(before, setStartTime(before, t0 - 5 * MINUTE, now), now),
+    ).toBe(false);
+  });
+
+  it('ignores differences under one minute', () => {
+    const before = startStopwatch(t0, null);
+    const after = setStartTime(before, t0 + 30 * 1000, t0 + 10 * MINUTE);
+
+    expect(isShortened(before, after, t0 + 10 * MINUTE)).toBe(false);
+  });
+
+  it('calls stopping a countdown with time left "early"', () => {
+    expect(isStoppedEarly(countdown(30), t0 + 10 * MINUTE)).toBe(true);
+    expect(isStoppedEarly(countdown(30), t0 + 29.5 * MINUTE)).toBe(false);
+  });
+
+  it('never calls stopping a stopwatch "early"', () => {
+    expect(isStoppedEarly(startStopwatch(t0, null), t0 + MINUTE)).toBe(false);
+  });
+});
+
+describe('describing a timer change for the history', () => {
+  const now = t0 + 10 * MINUTE;
+
+  it('describes an early stop', () => {
+    expect(describeTimerChange(countdown(30), null, now)).toEqual({
+      action: 'timer-stop',
+      detail: 'Stopped with 20 min left',
+    });
+  });
+
+  it('describes removed minutes', () => {
+    const before = countdown(30);
+    expect(
+      describeTimerChange(before, addMinutes(before, -10, now, null), now),
+    ).toEqual({ action: 'timer-remove-time', detail: 'Removed 10 min' });
+  });
+
+  it('describes a later start', () => {
+    const before = countdown(30);
+    const after = setStartTime(before, t0 + 5 * MINUTE, now);
+
+    expect(describeTimerChange(before, after, now)).toEqual({
+      action: 'timer-start-later',
+      detail: 'Start 18:00 → 18:05',
+    });
+  });
+
+  it('gives every logged change its own id', () => {
+    const before = countdown(30);
+    const after = { ...before, plannedMinutes: 20, logCount: 1 };
+
+    expect(getTimerAuditId('vr1', before, after)).toBe(`vr1_${t0}_1`);
+    expect(getTimerAuditId('vr1', before, null)).toBe(`vr1_${t0}_stop`);
+  });
+
+  it('creates the history entry with the price before and after', () => {
+    const before = countdown(30);
+    const after = addMinutes(before, -10, now, null) as StationSession;
+
+    expect(
+      createTimerAuditEntry(vr, before, after, now, 'Console froze'),
+    ).toEqual({
+      action: 'timer-remove-time',
+      saleId: `vr1_${t0}`,
+      saleLabel: 'VR 1',
+      businessDate: '2026-09-28',
+      before: { amount: 100, durationMinutes: 30 },
+      after: { amount: 70, durationMinutes: 20 },
+      detail: 'Removed 10 min',
+      reason: 'Console froze',
+    });
+  });
+});
+
 describe('parseSession', () => {
   it('reads a saved session', () => {
     expect(parseSession(countdown(30))).toEqual(countdown(30));
+  });
+
+  it('gives an older session without logCount a count of 0', () => {
+    const older: Record<string, unknown> = { ...countdown(30) };
+    delete older.logCount;
+
+    expect(parseSession(older)?.logCount).toBe(0);
   });
 
   it.each([

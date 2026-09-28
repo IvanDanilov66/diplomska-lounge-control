@@ -27,10 +27,23 @@ describe('parseAuditEntry', () => {
       businessDate: '2026-09-28',
       before: { amount: 150, durationMinutes: 30 },
       after: { amount: 0, durationMinutes: 30 },
+      detail: '',
       reason: 'Birthday of a regular customer',
       userName: 'Ana',
       at,
     });
+  });
+
+  it('reads a timer change with its detail', () => {
+    const entry = parseAuditEntry('vr1_1000_1', {
+      ...editData,
+      action: 'timer-remove-time',
+      saleLabel: 'VR 1',
+      after: { amount: 70, durationMinutes: 20 },
+      detail: 'Removed 10 min',
+    });
+    expect(entry?.action).toBe('timer-remove-time');
+    expect(entry?.detail).toBe('Removed 10 min');
   });
 
   it('reads a delete, which has no "after"', () => {
@@ -47,6 +60,10 @@ describe('parseAuditEntry', () => {
     ['an unknown action', { ...editData, action: 'hack' }],
     ['a missing time', { ...editData, at: null }],
     ['an edit without "after"', { ...editData, after: null }],
+    [
+      'a timer change without "after"',
+      { ...editData, action: 'timer-stop', after: null },
+    ],
     ['a broken "before"', { ...editData, before: { amount: '150' } }],
   ])('rejects %s', (_, data) => {
     expect(parseAuditEntry('x', data)).toBeNull();

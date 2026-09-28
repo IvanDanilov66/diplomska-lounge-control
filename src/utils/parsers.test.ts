@@ -61,6 +61,7 @@ describe('parseStation', () => {
       runningSince: 1000,
       elapsedMs: 0,
       tabId: null,
+      logCount: 0,
     };
 
     expect(

@@ -1,7 +1,20 @@
-import type { AuditEntry } from '../types/audit';
+import type { AuditAction, AuditEntry } from '../types/audit';
 import type { SaleChanges } from './saleEdit';
 
 type DocumentData = Record<string, unknown>;
+
+const auditActions: readonly string[] = [
+  'edit',
+  'delete',
+  'timer-stop',
+  'timer-remove-time',
+  'timer-start-later',
+];
+
+function isAuditAction(value: unknown): value is AuditAction {
+  return typeof value === 'string' && auditActions.includes(value);
+}
+
 type HasToMillis = { toMillis: () => number };
 
 function hasToMillis(value: unknown): value is HasToMillis {
@@ -36,11 +49,11 @@ export function parseAuditEntry(
   const before = toChanges(data.before);
   const after = toChanges(data.after);
 
-  if (data.action !== 'edit' && data.action !== 'delete') return null;
+  if (!isAuditAction(data.action)) return null;
   if (typeof data.saleId !== 'string' || typeof data.saleLabel !== 'string')
     return null;
   if (at === null || before === null) return null;
-  if (data.action === 'edit' && after === null) return null;
+  if (data.action !== 'delete' && after === null) return null;
 
   return {
     id,
@@ -50,7 +63,8 @@ export function parseAuditEntry(
     businessDate:
       typeof data.businessDate === 'string' ? data.businessDate : '',
     before,
-    after: data.action === 'edit' ? after : null,
+    after: data.action === 'delete' ? null : after,
+    detail: typeof data.detail === 'string' ? data.detail : '',
     reason: typeof data.reason === 'string' ? data.reason : '',
     userName: typeof data.userName === 'string' ? data.userName : 'Unknown',
     at,
