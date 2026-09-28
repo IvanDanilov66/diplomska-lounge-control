@@ -37,7 +37,7 @@ import { createDirectSale, getSaleTimestamp } from '../utils/sales';
 
 export default function RevenuePage() {
   const user = useCurrentUser();
-  const [selectedDate, setSelectedDate] = useState(() =>
+  const [pickedDate, setPickedDate] = useState(() =>
     getBusinessDate(new Date()),
   );
   const [actionError, setActionError] = useState('');
@@ -46,6 +46,9 @@ export default function RevenuePage() {
   const [pricingBirthday, setPricingBirthday] = useState<Birthday | null>(null);
 
   const now = useServerNow(60_000);
+  const isAdmin = user.role === 'admin';
+  const today = getBusinessDate(new Date(now));
+  const selectedDate = isAdmin ? pickedDate : today;
   const dayRange = getBusinessDayRange(selectedDate);
 
   const sales = useSalesForDate(selectedDate);
@@ -54,7 +57,6 @@ export default function RevenuePage() {
   const products = useProducts();
 
   const reasonRequired = user.role === 'employee';
-  const isAdmin = user.role === 'admin';
 
   const daySales = [
     ...sales.data,
@@ -126,10 +128,11 @@ export default function RevenuePage() {
             <Input
               type="date"
               value={selectedDate}
-              onChange={(e) =>
-                e.target.value && setSelectedDate(e.target.value)
-              }
+              onChange={(e) => e.target.value && setPickedDate(e.target.value)}
+              disabled={!isAdmin}
+              title={isAdmin ? undefined : 'Employees can only see today.'}
               aria-label="Business date"
+              className="disabled:opacity-60"
             />
           </div>
           <Button

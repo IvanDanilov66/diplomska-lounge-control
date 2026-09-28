@@ -21,6 +21,29 @@ service cloud.firestore {
       return isSignedIn() && userRole() == 'admin';
     }
 
+    // ---------- Which business days may an employee see? ----------
+
+    function pad2(number) {
+      return (number < 10 ? '0' : '') + string(number);
+    }
+
+    function toDateKey(time) {
+      return string(time.year()) + '-' + pad2(time.month()) + '-' + pad2(time.day());
+    }
+
+    // The lounge is in Skopje (UTC+1 in winter, UTC+2 in summer) and the business
+    // day starts at 02:00 local time. Local business date = (UTC + offset - 2h),
+    // so it is the UTC date of (now - 1h) in winter or of (now) in summer.
+    // We allow both, so no daylight-saving calendar is needed in the rules.
+    function isOpenBusinessDate(businessDate) {
+      return businessDate in [toDateKey(request.time - duration.value(1, 'h')),
+                              toDateKey(request.time)];
+    }
+
+    function canSeeSale(sale) {
+      return isAdmin() || (isStaff() && isOpenBusinessDate(sale.businessDate));
+    }
+
     // ---------- Paths ----------
 
     function saleDoc(saleId) {
@@ -198,10 +221,14 @@ service cloud.firestore {
     }
 
     match /sales/{saleId} {
-      allow read: if isStaff();
-      allow create: if isStaff() && isValidSale(request.resource.data);
-      allow update: if isStaff() && isValidSaleEdit(saleId);
-      allow delete: if isStaff() && existsAfter(auditDoc(saleId + '_deleted'));
+      allow read: if canSeeSale(resource.data);
+      allow create: if isStaff()
+        && isValidSale(request.resource.data)
+        && (isAdmin()
+            || isOpenBusinessDate(request.resource.data.businessDate)
+            || request.resource.data.source in ['timer', 'tab']);
+      allow update: if canSeeSale(resource.data) && isValidSaleEdit(saleId);
+      allow delete: if canSeeSale(resource.data) && existsAfter(auditDoc(saleId + '_deleted'));
     }
 
     match /tabs/{tabId} {
