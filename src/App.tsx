@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router';
+import ProtectedRoute from './auth/ProtectedRoute';
 import AppLayout from './layouts/AppLayout';
 import CalendarDayPage from './pages/CalendarDayPage';
 import CalendarPage from './pages/CalendarPage';
@@ -15,14 +16,19 @@ function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
 
-      <Route element={<AppLayout />}>
-        <Route index element={<StationsPage />} />
-        <Route path="tabs" element={<TabsPage />} />
-        <Route path="tabs/:tabId" element={<TabDetailPage />} />
-        <Route path="revenue" element={<RevenuePage />} />
-        <Route path="calendar" element={<CalendarPage />} />
-        <Route path="calendar/:date" element={<CalendarDayPage />} />
-        <Route path="settings" element={<SettingsPage />} />
+      <Route element={<ProtectedRoute />}>
+        <Route element={<AppLayout />}>
+          <Route index element={<StationsPage />} />
+          <Route path="tabs" element={<TabsPage />} />
+          <Route path="tabs/:tabId" element={<TabDetailPage />} />
+          <Route path="revenue" element={<RevenuePage />} />
+          <Route path="calendar" element={<CalendarPage />} />
+          <Route path="calendar/:date" element={<CalendarDayPage />} />
+
+          <Route element={<ProtectedRoute allow={['admin']} />}>
+            <Route path="settings" element={<SettingsPage />} />
+          </Route>
+        </Route>
       </Route>
 
       <Route path="*" element={<NotFoundPage />} />
