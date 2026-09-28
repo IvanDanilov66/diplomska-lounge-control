@@ -127,6 +127,50 @@ service cloud.firestore {
       );
     }
 
+    // ---------- Timer changes that need a history entry ----------
+
+    // Same 60 s tolerance as SHORTEN_TOLERANCE_MS in utils/timer.ts.
+    function sessionElapsedMs(session) {
+      return session.elapsedMs
+        + (session.runningSince == null ? 0 : request.time.toMillis() - session.runningSince);
+    }
+
+    function isShortened(before, after) {
+      return after.plannedMinutes < before.plannedMinutes
+        || sessionElapsedMs(after) < sessionElapsedMs(before) - 60000;
+    }
+
+    function isStoppedEarly(session) {
+      return session.mode == 'countdown'
+        && session.plannedMinutes * 60000 - sessionElapsedMs(session) > 60000;
+    }
+
+    function isLoggedSessionChange(stationId, before, after) {
+      return before == null
+        || (after == null
+            && (!isStoppedEarly(before)
+                || existsAfter(auditDoc(stationId + '_' + string(before.startedAt) + '_stop'))))
+        || (after != null
+            && (!isShortened(before, after)
+                || (after.get('logCount', 0) == before.get('logCount', 0) + 1
+                    && existsAfter(auditDoc(stationId + '_' + string(after.startedAt)
+                                            + '_' + string(after.logCount))))));
+    }
+
+    function isTimerAuditAction(action) {
+      return action in ['timer-stop', 'timer-remove-time', 'timer-start-later'];
+    }
+
+    function isValidTimerAuditEntry(entry) {
+      return hasExactly(entry, ['action', 'saleId', 'saleLabel', 'businessDate', 'before', 'after',
+                                'detail', 'reason', 'userId', 'userName', 'at'])
+        && entry.userId == request.auth.uid
+        && entry.userName is string
+        && entry.at == request.time
+        && isValidReason(entry.reason)
+        && entry.detail is string && entry.detail.size() <= 100;
+    }
+
     function isValidSale(sale) {
       return hasExactly(sale, ['businessDate', 'label', 'category', 'source', 'amount', 'durationMinutes',
                                'startedAt', 'endedAt', 'stationId', 'productId', 'customerName', 'createdBy'])
@@ -219,7 +263,9 @@ service cloud.firestore {
           && isValidSession(request.resource.data.get('session', null)))
         || (isStaff()
           && changesOnly(['session'])
-          && isValidSession(request.resource.data.session));
+          && isValidSession(request.resource.data.session)
+          && isLoggedSessionChange(stationId, resource.data.get('session', null),
+                                   request.resource.data.session));
       allow delete: if isAdmin();
     }
 
@@ -269,7 +315,10 @@ service cloud.firestore {
 
     match /auditLog/{entryId} {
       allow read: if isAdmin();
-      allow create: if isStaff() && isValidAuditEntry(entryId, request.resource.data);
+      allow create: if isStaff()
+        && (isTimerAuditAction(request.resource.data.action)
+            ? isValidTimerAuditEntry(request.resource.data)
+            : isValidAuditEntry(entryId, request.resource.data));
     }
   }
 }

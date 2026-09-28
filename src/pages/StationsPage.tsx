@@ -5,16 +5,27 @@ import StationCard, {
 } from '../components/stations/StationCard';
 import Button from '../components/ui/Button';
 import FormError from '../components/ui/FormError';
+import ReasonDialog, {
+  type ReasonRequest,
+} from '../components/ui/ReasonDialog';
 import { useServerNow } from '../hooks/useServerNow';
 import { useStations } from '../hooks/useStations';
 import { useTabs } from '../hooks/useTabs';
 import { serverNow } from '../services/serverClock';
-import { changeSession, endSession } from '../services/stations';
+import {
+  changeSession,
+  endSession,
+  ReasonRequiredError,
+} from '../services/stations';
 import type { Station, StationSession } from '../types/station';
 import {
   addMinutes,
+  describeTimerChange,
+  getRemainingMs,
   getTimerView,
   isFinished,
+  isShortened,
+  isStoppedEarly,
   pause,
   resolveStartTime,
   resume,
@@ -40,7 +51,12 @@ export default function StationsPage() {
   const tabs = useTabs();
   const now = useServerNow();
   const [error, setError] = useState('');
+  const [reasonRequest, setReasonRequest] = useState<ReasonRequest | null>(
+    null,
+  );
   const endingSessions = useRef(new Set<string>());
+
+  const reasonRequired = user.role === 'employee';
 
   useEffect(() => {
     for (const station of stations.data) {
@@ -51,22 +67,74 @@ export default function StationsPage() {
       if (endingSessions.current.has(key)) continue;
 
       endingSessions.current.add(key);
-      endSession(station.id, session.startedAt, now, user.uid).catch((err) => {
+      endSession(station.id, session.startedAt, now, user).catch((err) => {
         console.error(err);
         endingSessions.current.delete(key);
       });
     }
-  }, [now, stations.data, user.uid]);
+  }, [now, stations.data, user]);
+
+  function showError(err: unknown, message: string) {
+    console.error(err);
+    setError(
+      err instanceof ReasonRequiredError
+        ? `${message} It needs a reason, please try again.`
+        : message,
+    );
+  }
 
   function change(station: Station, makeNext: SessionChange) {
     setError('');
 
-    changeSession(station.id, (session) =>
-      makeNext(session, serverNow()),
-    ).catch((err) => {
-      console.error(err);
-      setError(`Could not update ${station.name}.`);
-    });
+    const at = serverNow();
+    const before = station.session;
+    const next = makeNext(before, at);
+    const applyChange = (session: StationSession | null) =>
+      makeNext(session, serverNow());
+
+    if (before && next && isShortened(before, next, at)) {
+      setReasonRequest({
+        title: `Shorten ${station.name}`,
+        message: `${describeTimerChange(before, next, at).detail}. This is saved in the history.`,
+        confirmLabel: 'Save change',
+        onConfirm: (reason) =>
+          changeSession(station.id, applyChange, { reason, user }),
+      });
+      return;
+    }
+
+    changeSession(station.id, applyChange).catch((err) =>
+      showError(err, `Could not update ${station.name}.`),
+    );
+  }
+
+  function stop(station: Station) {
+    const session = station.session;
+    if (!session) return;
+
+    setError('');
+    const at = serverNow();
+
+    if (isStoppedEarly(session, at)) {
+      const minutesLeft = Math.ceil(getRemainingMs(session, at) / 60_000);
+      setReasonRequest({
+        title: `Stop ${station.name} early`,
+        message: `${station.name} still has ${minutesLeft} min left. The planned time is still billed. This is saved in the history.`,
+        confirmLabel: 'Stop',
+        onConfirm: (reason) =>
+          endSession(station.id, session.startedAt, serverNow(), user, {
+            reason,
+            user,
+          }),
+      });
+      return;
+    }
+
+    if (!window.confirm(`Stop ${station.name}?`)) return;
+
+    endSession(station.id, session.startedAt, at, user).catch((err) =>
+      showError(err, `Could not stop ${station.name}.`),
+    );
   }
 
   function actionsFor(station: Station): StationActions {
@@ -84,18 +152,7 @@ export default function StationsPage() {
         if (startedAt !== null)
           change(station, (s, n) => s && setStartTime(s, startedAt, n));
       },
-      stop: () => {
-        const session = station.session;
-        if (!session || !window.confirm(`Stop ${station.name}?`)) return;
-
-        setError('');
-        endSession(station.id, session.startedAt, serverNow(), user.uid).catch(
-          (err) => {
-            console.error(err);
-            setError(`Could not stop ${station.name}.`);
-          },
-        );
-      },
+      stop: () => stop(station),
     };
   }
 
@@ -148,6 +205,12 @@ export default function StationsPage() {
           </p>
         )}
       </div>
+
+      <ReasonDialog
+        request={reasonRequest}
+        reasonRequired={reasonRequired}
+        onClose={() => setReasonRequest(null)}
+      />
     </>
   );
 }

@@ -2,9 +2,27 @@ import FormError from '../components/ui/FormError';
 import Panel from '../components/ui/Panel';
 import { Table, Td, Th } from '../components/ui/Table';
 import { useAuditLog } from '../hooks/useAuditLog';
-import type { AuditEntry } from '../types/audit';
+import type { AuditAction, AuditEntry } from '../types/audit';
 import { formatAuditTime, isGivenForFree } from '../utils/audit';
 import { formatAmount } from '../utils/money';
+
+const actionBadges: Record<AuditAction, { label: string; className: string }> =
+  {
+    edit: { label: 'Edited', className: 'bg-accent/20 text-accent' },
+    delete: { label: 'Deleted', className: 'bg-danger/20 text-danger' },
+    'timer-stop': {
+      label: 'Stopped early',
+      className: 'bg-warning/20 text-warning',
+    },
+    'timer-remove-time': {
+      label: 'Time removed',
+      className: 'bg-warning/20 text-warning',
+    },
+    'timer-start-later': {
+      label: 'Start moved',
+      className: 'bg-warning/20 text-warning',
+    },
+  };
 
 function ChangeCell({ entry }: { entry: AuditEntry }) {
   const before = `${formatAmount(entry.before.amount)} MKD, ${entry.before.durationMinutes} min`;
@@ -29,8 +47,8 @@ export default function HistoryPage() {
     <Panel>
       <h2 className="mb-2 text-2xl font-semibold">History</h2>
       <p className="mb-4 text-muted">
-        Every edited or deleted sale, newest first. Entries can never be
-        changed.
+        Every edited or deleted sale and every shortened timer, newest first.
+        Entries can never be changed.
       </p>
 
       <FormError message={log.error ?? ''} />
@@ -56,13 +74,9 @@ export default function HistoryPage() {
               <Td>{entry.userName}</Td>
               <Td>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-xs font-bold uppercase ${
-                    entry.action === 'delete'
-                      ? 'bg-danger/20 text-danger'
-                      : 'bg-accent/20 text-accent'
-                  }`}
+                  className={`rounded-full px-2 py-0.5 text-xs font-bold whitespace-nowrap uppercase ${actionBadges[entry.action].className}`}
                 >
-                  {entry.action === 'delete' ? 'Deleted' : 'Edited'}
+                  {actionBadges[entry.action].label}
                 </span>
               </Td>
               <Td>
@@ -73,6 +87,11 @@ export default function HistoryPage() {
               </Td>
               <Td className="whitespace-nowrap">
                 <ChangeCell entry={entry} />
+                {entry.detail && (
+                  <span className="block text-xs text-muted">
+                    {entry.detail}
+                  </span>
+                )}
                 {isGivenForFree(entry) && (
                   <span className="block text-xs font-bold text-warning">
                     Given for free
@@ -87,7 +106,7 @@ export default function HistoryPage() {
           {!log.isLoading && log.data.length === 0 && (
             <tr>
               <Td colSpan={6} className="text-center text-muted">
-                Nothing has been edited or deleted yet.
+                Nothing has been changed yet.
               </Td>
             </tr>
           )}

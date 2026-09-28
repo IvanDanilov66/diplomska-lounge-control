@@ -7,16 +7,24 @@ import {
   orderBy,
   query,
   runTransaction,
+  serverTimestamp,
+  type Transaction,
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import type { Station, StationSession, StationType } from '../types/station';
+import type { AppUser } from '../types/user';
 import { parseStation } from '../utils/parsers';
 import { parseTab } from '../utils/tab';
 import {
+  createTimerAuditEntry,
   getSessionEndTime,
+  getTimerAuditId,
+  isShortened,
+  isStoppedEarly,
   sessionToSale,
   sessionToTabItem,
 } from '../utils/timer';
+import { serverNow } from './serverClock';
 
 const stationsRef = collection(db, 'stations');
 
@@ -52,9 +60,41 @@ export async function deleteStation(stationId: string): Promise<void> {
   await deleteDoc(doc(db, 'stations', stationId));
 }
 
+export class ReasonRequiredError extends Error {
+  constructor() {
+    super('This change shortens the time, so it needs a reason.');
+    this.name = 'ReasonRequiredError';
+  }
+}
+
+export type TimerLog = {
+  reason: string;
+  user: AppUser;
+};
+
+function writeTimerAudit(
+  transaction: Transaction,
+  station: Station,
+  before: StationSession,
+  after: StationSession | null,
+  now: number,
+  log: TimerLog,
+) {
+  transaction.set(
+    doc(db, 'auditLog', getTimerAuditId(station.id, before, after)),
+    {
+      ...createTimerAuditEntry(station, before, after, now, log.reason),
+      userId: log.user.uid,
+      userName: log.user.displayName,
+      at: serverTimestamp(),
+    },
+  );
+}
+
 export async function changeSession(
   stationId: string,
   change: (session: StationSession | null) => StationSession | null,
+  log: TimerLog | null = null,
 ): Promise<void> {
   const stationRef = doc(db, 'stations', stationId);
 
@@ -65,7 +105,20 @@ export async function changeSession(
       : null;
     if (!station) throw new Error('This station no longer exists.');
 
-    transaction.update(stationRef, { session: change(station.session) });
+    const now = serverNow();
+    const before = station.session;
+    const next = change(before);
+
+    if (before && next && isShortened(before, next, now)) {
+      if (!log) throw new ReasonRequiredError();
+
+      const logged = { ...next, logCount: before.logCount + 1 };
+      transaction.update(stationRef, { session: logged });
+      writeTimerAudit(transaction, station, before, logged, now, log);
+      return;
+    }
+
+    transaction.update(stationRef, { session: next });
   });
 }
 
@@ -73,7 +126,8 @@ export async function endSession(
   stationId: string,
   startedAt: number,
   now: number,
-  userId: string,
+  user: AppUser,
+  log: TimerLog | null = null,
 ): Promise<void> {
   const stationRef = doc(db, 'stations', stationId);
 
@@ -85,6 +139,9 @@ export async function endSession(
     const session = station?.session;
 
     if (!station || !session || session.startedAt !== startedAt) return;
+
+    const stoppedEarly = isStoppedEarly(session, now);
+    if (stoppedEarly && !log) throw new ReasonRequiredError();
 
     const tabRef = session.tabId ? doc(db, 'tabs', session.tabId) : null;
     const tabSnapshot = tabRef ? await transaction.get(tabRef) : null;
@@ -107,9 +164,13 @@ export async function endSession(
       } else {
         transaction.set(
           doc(db, 'sales', `${station.id}_${session.startedAt}`),
-          { ...sale, createdBy: userId },
+          { ...sale, createdBy: user.uid },
         );
       }
+    }
+
+    if (stoppedEarly && log) {
+      writeTimerAudit(transaction, station, session, null, now, log);
     }
 
     transaction.update(stationRef, { session: null });
