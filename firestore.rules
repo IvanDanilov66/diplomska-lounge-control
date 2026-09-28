@@ -114,7 +114,10 @@ service cloud.firestore {
     function isValidSession(session) {
       return session == null || (
         session is map
-        && hasExactly(session, ['mode', 'startedAt', 'plannedMinutes', 'runningSince', 'elapsedMs', 'tabId'])
+        && session.keys().hasAll(['mode', 'startedAt', 'plannedMinutes', 'runningSince', 'elapsedMs', 'tabId'])
+        && session.keys().hasOnly(['mode', 'startedAt', 'plannedMinutes', 'runningSince', 'elapsedMs', 'tabId',
+                                   'logCount'])
+        && session.get('logCount', 0) is int
         && session.mode in ['countdown', 'stopwatch']
         && session.startedAt is int
         && session.plannedMinutes is int && session.plannedMinutes >= 0 && session.plannedMinutes <= 1440
