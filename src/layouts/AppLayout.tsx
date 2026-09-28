@@ -2,6 +2,7 @@ import {
   BarChart3,
   Calendar,
   Gamepad2,
+  History,
   LogOut,
   Settings,
   Users,
@@ -16,6 +17,7 @@ const navItems = [
   { to: '/tabs', label: 'Customer Tabs', icon: Users, adminOnly: false },
   { to: '/revenue', label: 'Daily Revenue', icon: BarChart3, adminOnly: false },
   { to: '/calendar', label: 'Calendar', icon: Calendar, adminOnly: false },
+  { to: '/history', label: 'History', icon: History, adminOnly: true },
   { to: '/settings', label: 'Settings', icon: Settings, adminOnly: true },
 ];
 

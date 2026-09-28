@@ -3,6 +3,7 @@ import ProtectedRoute from './auth/ProtectedRoute';
 import AppLayout from './layouts/AppLayout';
 import CalendarDayPage from './pages/CalendarDayPage';
 import CalendarPage from './pages/CalendarPage';
+import HistoryPage from './pages/HistoryPage';
 import LoginPage from './pages/LoginPage';
 import NotFoundPage from './pages/NotFoundPage';
 import RevenuePage from './pages/RevenuePage';
@@ -26,6 +27,7 @@ function App() {
           <Route path="calendar/:date" element={<CalendarDayPage />} />
 
           <Route element={<ProtectedRoute allow={['admin']} />}>
+            <Route path="history" element={<HistoryPage />} />
             <Route path="settings" element={<SettingsPage />} />
           </Route>
         </Route>
