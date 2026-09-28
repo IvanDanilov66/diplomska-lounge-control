@@ -159,6 +159,23 @@ service cloud.firestore {
       allow delete: if isStaff() && existsAfter(auditDoc(saleId + '_deleted'));
     }
 
+    match /tabs/{tabId} {
+      allow read: if isStaff();
+      allow create: if isStaff()
+        && hasExactly(request.resource.data, ['customerName', 'items', 'createdBy', 'createdAt'])
+        && isValidName(request.resource.data.customerName)
+        && request.resource.data.items is list
+        && request.resource.data.items.size() == 0
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt is int;
+      allow update: if isStaff()
+        && changesOnly(['items'])
+        && request.resource.data.items is list
+        && request.resource.data.items.size() <= 100;
+      allow delete: if isStaff();
+    }
+
+
     match /auditLog/{entryId} {
       allow read: if isAdmin();
       allow create: if isStaff() && isValidAuditEntry(entryId, request.resource.data);

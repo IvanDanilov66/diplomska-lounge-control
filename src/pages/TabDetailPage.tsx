@@ -1,18 +1,41 @@
 import { ArrowLeft, Trash2 } from 'lucide-react';
-import { Link, useParams } from 'react-router';
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { useCurrentUser } from '../auth/AuthContext';
 import Button from '../components/ui/Button';
 import { buttonClasses } from '../components/ui/buttonClasses';
+import FormError from '../components/ui/FormError';
 import Panel from '../components/ui/Panel';
 import { Table, Td, Th } from '../components/ui/Table';
-import { mockProducts } from '../data/mockProducts';
-import { mockTabs } from '../data/mockTabs';
+import { useProducts } from '../hooks/useProducts';
+import { useTabs } from '../hooks/useTabs';
+import { OutOfStockError } from '../services/sales';
+import {
+  addProductToTab,
+  checkoutTab,
+  deleteEmptyTab,
+  removeTabItem,
+} from '../services/tabs';
+import type { Product } from '../types/product';
+import type { TabItem } from '../types/tab';
 import { formatAmount } from '../utils/money';
 import { getTabTotal } from '../utils/tab';
 import { formatClockTime } from '../utils/time';
 
 export default function TabDetailPage() {
   const { tabId } = useParams();
-  const tab = mockTabs.find((t) => t.id === tabId);
+  const user = useCurrentUser();
+  const navigate = useNavigate();
+  const tabs = useTabs();
+  const products = useProducts();
+  const [error, setError] = useState('');
+  const [isBusy, setIsBusy] = useState(false);
+
+  const tab = tabs.data.find((t) => t.id === tabId);
+
+  if (tabs.isLoading) {
+    return <p className="p-8 text-center text-muted">Loading…</p>;
+  }
 
   if (!tab) {
     return (
@@ -27,8 +50,61 @@ export default function TabDetailPage() {
     );
   }
 
-  const total = getTabTotal(tab);
-  const isEmpty = tab.items.length === 0;
+  const currentTab = tab;
+  const total = getTabTotal(currentTab);
+  const isEmpty = currentTab.items.length === 0;
+
+  async function run(action: () => Promise<void>, failMessage: string) {
+    setError('');
+    setIsBusy(true);
+
+    try {
+      await action();
+    } catch (err) {
+      console.error(err);
+      setError(err instanceof OutOfStockError ? err.message : failMessage);
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  function handleAddProduct(product: Product) {
+    run(
+      () => addProductToTab(currentTab.id, product),
+      `Could not add ${product.name}.`,
+    );
+  }
+
+  function handleRemoveItem(item: TabItem) {
+    run(
+      () => removeTabItem(currentTab.id, item.id),
+      `Could not remove ${item.label}.`,
+    );
+  }
+
+  function handleDeleteTab() {
+    if (!window.confirm(`Delete ${currentTab.customerName}'s empty tab?`))
+      return;
+
+    run(async () => {
+      await deleteEmptyTab(currentTab);
+      navigate('/tabs');
+    }, 'Could not delete the tab.');
+  }
+
+  function handleCheckout() {
+    if (
+      !window.confirm(
+        `Checkout ${currentTab.customerName}: ${formatAmount(total)} MKD?`,
+      )
+    )
+      return;
+
+    run(async () => {
+      await checkoutTab(currentTab.id, user.uid);
+      navigate('/tabs');
+    }, 'Could not check out the tab.');
+  }
 
   return (
     <Panel className="mx-auto max-w-3xl">
@@ -36,19 +112,33 @@ export default function TabDetailPage() {
         <ArrowLeft size={14} /> Back to Tabs
       </Link>
 
-      <h2 className="text-2xl font-semibold">{tab.customerName}'s Tab</h2>
+      <h2 className="text-2xl font-semibold">
+        {currentTab.customerName}'s Tab
+      </h2>
 
       <div className="mt-4 flex gap-2 overflow-x-auto pb-2">
-        {mockProducts.map((product) => (
+        {products.data.map((product) => (
           <Button
             key={product.id}
             variant="ghost"
             size="sm"
             className="shrink-0 whitespace-nowrap"
+            onClick={() => handleAddProduct(product)}
+            disabled={isBusy || product.stock <= 0}
+            title={
+              product.stock <= 0 ? 'Out of stock' : `${product.stock} left`
+            }
           >
             + {product.name}
+            <span className={product.stock <= 0 ? 'text-danger' : 'text-muted'}>
+              ({product.stock})
+            </span>
           </Button>
         ))}
+      </div>
+
+      <div className="mt-2">
+        <FormError message={error} />
       </div>
 
       <Table>
@@ -64,7 +154,7 @@ export default function TabDetailPage() {
           </tr>
         </thead>
         <tbody>
-          {tab.items.map((item) => (
+          {currentTab.items.map((item) => (
             <tr key={item.id}>
               <Td>{item.label}</Td>
               <Td>{formatClockTime(item.startedAt)}</Td>
@@ -74,6 +164,8 @@ export default function TabDetailPage() {
                 <Button
                   variant="ghost"
                   size="sm"
+                  onClick={() => handleRemoveItem(item)}
+                  disabled={isBusy}
                   aria-label={`Remove ${item.label}`}
                 >
                   <Trash2 size={14} />
@@ -84,8 +176,8 @@ export default function TabDetailPage() {
           {isEmpty && (
             <tr>
               <Td colSpan={5} className="text-center text-muted">
-                Empty tab. Run a station assigned to {tab.customerName} or add a
-                drink!
+                Empty tab. Run a station assigned to {currentTab.customerName}{' '}
+                or add a drink!
               </Td>
             </tr>
           )}
@@ -93,14 +185,22 @@ export default function TabDetailPage() {
       </Table>
 
       <div className="mt-8 flex items-center justify-between gap-4 max-sm:flex-col-reverse max-sm:items-stretch">
-        <Button variant="danger" size="sm">
+        <Button
+          variant="danger"
+          size="sm"
+          onClick={handleDeleteTab}
+          disabled={isBusy || !isEmpty}
+          title={isEmpty ? 'Delete this tab' : 'Remove the items first'}
+        >
           Delete Tab
         </Button>
         <div className="flex items-center gap-4 max-sm:justify-between">
           <h3 className="text-xl font-semibold text-success">
             Total: {formatAmount(total)} MKD
           </h3>
-          <Button disabled={isEmpty}>Checkout</Button>
+          <Button onClick={handleCheckout} disabled={isBusy || isEmpty}>
+            Checkout
+          </Button>
         </div>
       </div>
     </Panel>
