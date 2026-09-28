@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { Cake, Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useCurrentUser } from '../auth/AuthContext';
@@ -6,15 +6,23 @@ import Button from '../components/ui/Button';
 import FormError from '../components/ui/FormError';
 import Input from '../components/ui/Input';
 import Panel from '../components/ui/Panel';
+import { useBirthdays } from '../hooks/useBirthdays';
+import { useServerNow } from '../hooks/useServerNow';
 import { useTabs } from '../hooks/useTabs';
 import { createTab } from '../services/tabs';
+import { getPartyEnd, isPartyRunning } from '../utils/birthday';
+import { getBusinessDate, getBusinessDayRange } from '../utils/date';
 import { formatAmount } from '../utils/money';
 import { getTabTotal } from '../utils/tab';
+import { formatClockTime } from '../utils/time';
 
 export default function TabsPage() {
   const user = useCurrentUser();
   const navigate = useNavigate();
   const tabs = useTabs();
+  const now = useServerNow(60_000);
+  const today = getBusinessDayRange(getBusinessDate(new Date(now)));
+  const birthdays = useBirthdays(today.start, today.end);
   const [customerName, setCustomerName] = useState('');
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -41,9 +49,36 @@ export default function TabsPage() {
     }
   }
 
+  const startedParties = birthdays.data.filter(
+    (birthday) => birthday.startsAt <= now,
+  );
+
   return (
     <Panel className="mx-auto max-w-xl">
       <h2 className="mb-4 text-2xl font-semibold">Customer Tabs</h2>
+
+      {startedParties.length > 0 && (
+        <ul className="mb-6 flex flex-col gap-2">
+          {startedParties.map((party) => (
+            <li key={party.id}>
+              <Link
+                to={`/tabs/birthday/${party.id}`}
+                className="flex items-center justify-between gap-4 rounded-lg border border-pink-400/40 bg-pink-400/10 p-4 transition hover:bg-pink-400/20"
+              >
+                <span className="flex items-center gap-2 font-semibold">
+                  <Cake size={18} className="text-pink-400" />
+                  {party.childName}'s Birthday
+                </span>
+                <span className="text-sm text-muted">
+                  {formatClockTime(party.startsAt)}–
+                  {formatClockTime(getPartyEnd(party))}
+                  {isPartyRunning(party, now) ? ' · now' : ' · ended'}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <form onSubmit={handleSubmit} className="mb-4 flex gap-2">
         <Input

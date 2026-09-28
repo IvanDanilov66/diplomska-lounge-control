@@ -54,6 +54,14 @@ service cloud.firestore {
       return /databases/$(database)/documents/auditLog/$(entryId);
     }
 
+    function productDoc(productId) {
+      return /databases/$(database)/documents/products/$(productId);
+    }
+
+    function birthdayDoc(birthdayId) {
+      return /databases/$(database)/documents/birthdays/$(birthdayId);
+    }
+
     // ---------- Is the data valid? ----------
 
     function hasExactly(data, fields) {
@@ -239,6 +247,32 @@ service cloud.firestore {
       return startsAt > request.time.toMillis();
     }
 
+    // ---------- Free drinks during a party ----------
+
+    // A party lasts 2 hours (PARTY_LENGTH_MINUTES in utils/birthday.ts).
+    function isPartyRunning(birthday) {
+      return request.time.toMillis() >= birthday.startsAt
+        && request.time.toMillis() < birthday.startsAt + 2 * 60 * 60 * 1000;
+    }
+
+    function canChangeDrinks(birthdayId) {
+      return isAdmin() || (isStaff() && isPartyRunning(get(birthdayDoc(birthdayId)).data));
+    }
+
+    function stockChangedBy(productId, amount) {
+      return getAfter(productDoc(productId)).data.stock == get(productDoc(productId)).data.stock + amount;
+    }
+
+    function isValidBirthdayDrink(drink) {
+      let product = get(productDoc(drink.productId)).data;
+      return hasExactly(drink, ['productId', 'label', 'price', 'createdBy', 'at'])
+        && drink.label == product.name
+        && drink.price == product.price
+        && drink.createdBy == request.auth.uid
+        && drink.at == request.time
+        && stockChangedBy(drink.productId, -1);
+    }
+
     // ---------- Collections ----------
 
     match /users/{userId} {
@@ -311,6 +345,14 @@ service cloud.firestore {
                           && request.resource.data.get('priceOverride', null)
                              == resource.data.get('priceOverride', null)));
       allow delete: if isAdmin() || (isStaff() && hasNotStarted(resource.data.startsAt));
+
+      match /drinks/{drinkId} {
+        allow read: if isStaff();
+        allow create: if canChangeDrinks(birthdayId)
+          && isValidBirthdayDrink(request.resource.data);
+        allow delete: if canChangeDrinks(birthdayId)
+          && stockChangedBy(resource.data.productId, 1);
+      }
     }
 
     match /auditLog/{entryId} {
