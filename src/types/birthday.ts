@@ -16,3 +16,12 @@ export type BirthdayInput = Omit<
   Birthday,
   'id' | 'priceOverride' | 'createdBy'
 >;
+
+export type BirthdayDrink = {
+  id: string;
+  productId: string;
+  label: string;
+  price: number;
+  createdBy: string;
+  at: number;
+};

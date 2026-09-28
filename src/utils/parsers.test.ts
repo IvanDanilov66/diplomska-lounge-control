@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   parseBirthday,
+  parseBirthdayDrink,
   parseProduct,
   parseSale,
   parseStation,
@@ -178,5 +179,34 @@ describe('parseBirthday', () => {
     ['an age as text', { ...valid, childAge: '7' }],
   ])('rejects %s', (_, data) => {
     expect(parseBirthday('b1', data)).toBeNull();
+  });
+});
+
+describe('parseBirthdayDrink', () => {
+  const valid = {
+    productId: 'p1',
+    label: 'Coca-Cola',
+    price: 100,
+    createdBy: 'u1',
+    at: { toMillis: () => 5000 },
+  };
+
+  it('reads a free drink and turns the Firestore time into milliseconds', () => {
+    expect(parseBirthdayDrink('d1', valid)).toEqual({
+      id: 'd1',
+      productId: 'p1',
+      label: 'Coca-Cola',
+      price: 100,
+      createdBy: 'u1',
+      at: 5000,
+    });
+  });
+
+  it.each([
+    ['a missing product', { ...valid, productId: undefined }],
+    ['a price as text', { ...valid, price: '100' }],
+    ['a missing time', { ...valid, at: null }],
+  ])('rejects %s', (_, data) => {
+    expect(parseBirthdayDrink('d1', data)).toBeNull();
   });
 });

@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import type { Birthday } from '../types/birthday';
+import type { Birthday, BirthdayDrink } from '../types/birthday';
 import {
   birthdayToSale,
   calculateBirthdayPrice,
   canChangeBirthday,
+  canChangeDrinks,
   emptyBirthdayForm,
   findBirthdayForSale,
   getBirthdayPrice,
   getBirthdaySales,
   getBirthdaysForDate,
+  getPartyEnd,
+  isPartyRunning,
+  summarizeDrinks,
   toBirthdayFormValues,
   validateBirthday,
   validateBirthdayPrice,
@@ -247,5 +251,62 @@ describe('getBirthdaySales', () => {
         noon,
       ),
     ).toHaveLength(0);
+  });
+});
+
+describe('free drinks during the party', () => {
+  const party = makeBirthday({ startsAt: at(26, 12) });
+
+  it('lasts two hours', () => {
+    expect(getPartyEnd(party)).toBe(at(26, 14));
+  });
+
+  it('is running from the start until just before the end', () => {
+    expect(isPartyRunning(party, at(26, 11, 59))).toBe(false);
+    expect(isPartyRunning(party, at(26, 12))).toBe(true);
+    expect(isPartyRunning(party, at(26, 13, 59))).toBe(true);
+    expect(isPartyRunning(party, at(26, 14))).toBe(false);
+  });
+
+  it('lets an employee change drinks only while it runs', () => {
+    expect(canChangeDrinks(party, at(26, 13), false)).toBe(true);
+    expect(canChangeDrinks(party, at(26, 15), false)).toBe(false);
+    expect(canChangeDrinks(party, at(26, 15), true)).toBe(true);
+  });
+
+  it('counts the drinks, their value and each product', () => {
+    const drink = (
+      id: string,
+      label: string,
+      price: number,
+    ): BirthdayDrink => ({
+      id,
+      productId: label,
+      label,
+      price,
+      createdBy: 'u1',
+      at: at(26, 12, 30),
+    });
+
+    expect(
+      summarizeDrinks([
+        drink('1', 'Fanta', 100),
+        drink('2', 'Coca-Cola', 100),
+        drink('3', 'Fanta', 100),
+        drink('4', 'Water', 60),
+      ]),
+    ).toEqual({
+      count: 4,
+      value: 360,
+      byProduct: [
+        { label: 'Fanta', count: 2 },
+        { label: 'Coca-Cola', count: 1 },
+        { label: 'Water', count: 1 },
+      ],
+    });
+  });
+
+  it('is empty when nothing was served', () => {
+    expect(summarizeDrinks([])).toEqual({ count: 0, value: 0, byProduct: [] });
   });
 });

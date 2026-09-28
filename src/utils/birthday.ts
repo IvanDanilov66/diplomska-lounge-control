@@ -1,4 +1,4 @@
-import type { Birthday, BirthdayInput } from '../types/birthday';
+import type { Birthday, BirthdayDrink, BirthdayInput } from '../types/birthday';
 import type { Sale } from '../types/sale';
 import { getBusinessDate, parseDateKey, toDateKey } from './date';
 import { formatClockTime, parseTimeInput } from './time';
@@ -7,6 +7,7 @@ const BASE_PRICE = 8500;
 const INCLUDED_CHILDREN = 25;
 const PRICE_PER_EXTRA_CHILD = 350;
 const PARTY_LENGTH_MINUTES = 120;
+const MINUTE = 60 * 1000;
 const MAX_CHILD_AGE = 18;
 const MAX_CHILDREN = 200;
 const MAX_PRICE = 100000;
@@ -142,6 +143,44 @@ export function getBirthdaysForDate(
     .sort((a, b) => a.startsAt - b.startsAt);
 }
 
+export function getPartyEnd(birthday: Birthday): number {
+  return birthday.startsAt + PARTY_LENGTH_MINUTES * MINUTE;
+}
+
+export function isPartyRunning(birthday: Birthday, now: number): boolean {
+  return now >= birthday.startsAt && now < getPartyEnd(birthday);
+}
+
+export function canChangeDrinks(
+  birthday: Birthday,
+  now: number,
+  isAdmin: boolean,
+): boolean {
+  return isAdmin || isPartyRunning(birthday, now);
+}
+
+export type DrinkSummary = {
+  count: number;
+  value: number;
+  byProduct: { label: string; count: number }[];
+};
+
+export function summarizeDrinks(drinks: BirthdayDrink[]): DrinkSummary {
+  const counts = new Map<string, number>();
+
+  for (const drink of drinks) {
+    counts.set(drink.label, (counts.get(drink.label) ?? 0) + 1);
+  }
+
+  return {
+    count: drinks.length,
+    value: drinks.reduce((sum, drink) => sum + drink.price, 0),
+    byProduct: [...counts]
+      .map(([label, count]) => ({ label, count }))
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)),
+  };
+}
+
 export function birthdayToSale(birthday: Birthday): Sale {
   return {
     id: toBirthdaySaleId(birthday.id),
@@ -152,7 +191,7 @@ export function birthdayToSale(birthday: Birthday): Sale {
     amount: getBirthdayPrice(birthday),
     durationMinutes: PARTY_LENGTH_MINUTES,
     startedAt: birthday.startsAt,
-    endedAt: birthday.startsAt + PARTY_LENGTH_MINUTES * 60 * 1000,
+    endedAt: getPartyEnd(birthday),
     stationId: null,
     productId: null,
     customerName: birthday.parentName,

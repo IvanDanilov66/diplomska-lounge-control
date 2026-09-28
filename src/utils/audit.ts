@@ -30,7 +30,7 @@ function hasToMillis(value: unknown): value is HasToMillis {
   );
 }
 
-function toMillis(value: unknown): number | null {
+export function toMillis(value: unknown): number | null {
   if (typeof value === 'number') return value;
   if (hasToMillis(value)) return value.toMillis();
   return null;

@@ -1,8 +1,9 @@
+import type { Birthday, BirthdayDrink } from '../types/birthday';
 import type { Product } from '../types/product';
 import type { Sale, SaleCategory, SaleSource } from '../types/sale';
 import type { Station, StationType } from '../types/station';
+import { toMillis } from './audit';
 import { parseSession } from './timer';
-import type { Birthday } from '../types/birthday';
 
 type DocumentData = Record<string, unknown>;
 
@@ -139,5 +140,30 @@ export function parseBirthday(id: string, data: DocumentData): Birthday | null {
       ? data.priceOverride
       : null,
     createdBy: toText(data.createdBy),
+  };
+}
+
+export function parseBirthdayDrink(
+  id: string,
+  data: DocumentData,
+): BirthdayDrink | null {
+  const at = toMillis(data.at);
+
+  if (
+    !isNonEmptyString(data.productId) ||
+    !isNonEmptyString(data.label) ||
+    !isValidAmount(data.price) ||
+    at === null
+  ) {
+    return null;
+  }
+
+  return {
+    id,
+    productId: data.productId,
+    label: data.label,
+    price: data.price,
+    createdBy: toText(data.createdBy),
+    at,
   };
 }
