@@ -54,6 +54,8 @@ function EditSaleForm({
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
+  const hasDuration = sale.stationId !== null;
+
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
@@ -88,7 +90,8 @@ function EditSaleForm({
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <p className="text-muted">
         <strong className="text-fg">{sale.label}</strong> — now{' '}
-        {formatAmount(sale.amount)} MKD, {sale.durationMinutes} min
+        {formatAmount(sale.amount)} MKD
+        {hasDuration && `, ${sale.durationMinutes} min`}
       </p>
 
       <label className="flex flex-col gap-1 text-sm text-muted">
@@ -102,16 +105,18 @@ function EditSaleForm({
         />
       </label>
 
-      <label className="flex flex-col gap-1 text-sm text-muted">
-        Duration (minutes)
-        <Input
-          type="number"
-          min={0}
-          step={1}
-          value={duration}
-          onChange={(e) => setDuration(e.target.value)}
-        />
-      </label>
+      {hasDuration && (
+        <label className="flex flex-col gap-1 text-sm text-muted">
+          Duration (minutes)
+          <Input
+            type="number"
+            min={0}
+            step={1}
+            value={duration}
+            onChange={(e) => setDuration(e.target.value)}
+          />
+        </label>
+      )}
 
       {Number(amount) === 0 && amount.trim() !== '' && (
         <p className="text-sm text-warning">
