@@ -79,7 +79,7 @@ service cloud.firestore {
             || request.resource.data.stock == resource.data.stock + 1);
     }
 
-      function isValidStationFields(station) {
+    function isValidStationFields(station) {
       return station.keys().hasAll(['name', 'type', 'pricePerMinute', 'order'])
         && station.keys().hasOnly(['name', 'type', 'pricePerMinute', 'order', 'session'])
         && isValidName(station.name)
@@ -150,17 +150,21 @@ service cloud.firestore {
     }
 
     function isValidBirthday(birthday) {
-      return hasExactly(birthday, ['startsAt', 'parentName', 'phone', 'childName', 'childAge',
-                                   'childCount', 'present3d', 'description', 'createdBy'])
+      return birthday.keys().hasAll(['startsAt', 'parentName', 'phone', 'childName', 'childAge',
+                                     'childCount', 'present3d', 'description', 'createdBy'])
+        && birthday.keys().hasOnly(['startsAt', 'parentName', 'phone', 'childName', 'childAge',
+                                    'childCount', 'present3d', 'description', 'priceOverride', 'createdBy'])
         && birthday.startsAt is int
         && isValidName(birthday.parentName)
         && isValidName(birthday.childName)
-        && birthday.phone is string && birthday.phone.size() <= 30
+        && birthday.phone is string && birthday.phone.matches('^[0-9 +()/-]{6,30}$')
         && birthday.childAge is int && birthday.childAge >= 1 && birthday.childAge <= 18
         && birthday.childCount is int && birthday.childCount >= 1 && birthday.childCount <= 200
         && birthday.present3d is string && birthday.present3d.size() <= 100
-        && birthday.description is string && birthday.description.size() <= 500;
+        && birthday.description is string && birthday.description.size() <= 500
+        && (birthday.get('priceOverride', null) == null || isValidAmount(birthday.priceOverride));
     }
+
     function hasNotStarted(startsAt) {
       return startsAt > request.time.toMillis();
     }
@@ -221,12 +225,15 @@ service cloud.firestore {
       allow create: if isStaff()
         && isValidBirthday(request.resource.data)
         && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.get('priceOverride', null) == null
         && (isAdmin() || hasNotStarted(request.resource.data.startsAt));
       allow update: if isStaff()
         && isValidBirthday(request.resource.data)
         && request.resource.data.createdBy == resource.data.createdBy
         && (isAdmin() || (hasNotStarted(resource.data.startsAt)
-                          && hasNotStarted(request.resource.data.startsAt)));
+                          && hasNotStarted(request.resource.data.startsAt)
+                          && request.resource.data.get('priceOverride', null)
+                             == resource.data.get('priceOverride', null)));
       allow delete: if isAdmin() || (isStaff() && hasNotStarted(resource.data.startsAt));
     }
 

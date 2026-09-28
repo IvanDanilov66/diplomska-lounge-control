@@ -1,6 +1,6 @@
 import { Edit2, Trash2 } from 'lucide-react';
 import type { Birthday } from '../../types/birthday';
-import { calculateBirthdayPrice } from '../../utils/birthday';
+import { getBirthdayPrice } from '../../utils/birthday';
 import { formatClockTime } from '../../utils/time';
 import Button from '../ui/Button';
 import { Table, Td, Th } from '../ui/Table';
@@ -56,7 +56,12 @@ export default function BirthdayTable({
               <Td>{birthday.present3d || '-'}</Td>
               <Td>{birthday.description || '-'}</Td>
               <Td className="whitespace-nowrap">
-                {calculateBirthdayPrice(birthday.childCount)} MKD
+                {getBirthdayPrice(birthday)} MKD
+                {birthday.priceOverride !== null && (
+                  <span className="block text-xs text-warning">
+                    set by admin
+                  </span>
+                )}
               </Td>
               <Td>
                 <div className="flex gap-2">

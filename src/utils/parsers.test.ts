@@ -149,6 +149,7 @@ describe('parseBirthday', () => {
     childCount: 18,
     present3d: 'Unicorn',
     description: '',
+    priceOverride: 7000,
     createdBy: 'u1',
   };
 
@@ -166,6 +167,7 @@ describe('parseBirthday', () => {
     });
     expect(birthday?.phone).toBe('');
     expect(birthday?.description).toBe('');
+    expect(birthday?.priceOverride).toBeNull();
   });
 
   it.each([

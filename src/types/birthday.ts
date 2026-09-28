@@ -8,7 +8,11 @@ export type Birthday = {
   childCount: number;
   present3d: string;
   description: string;
+  priceOverride: number | null;
   createdBy: string;
 };
 
-export type BirthdayInput = Omit<Birthday, 'id' | 'createdBy'>;
+export type BirthdayInput = Omit<
+  Birthday,
+  'id' | 'priceOverride' | 'createdBy'
+>;

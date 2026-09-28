@@ -9,6 +9,8 @@ const PRICE_PER_EXTRA_CHILD = 350;
 const PARTY_LENGTH_MINUTES = 120;
 const MAX_CHILD_AGE = 18;
 const MAX_CHILDREN = 200;
+const MAX_PRICE = 100000;
+const PHONE_PATTERN = /^[0-9 +()/-]{6,30}$/;
 
 export type BirthdayFormValues = {
   parentName: string;
@@ -36,6 +38,35 @@ export function calculateBirthdayPrice(childCount: number): number {
   const extraChildren = Math.max(0, childCount - INCLUDED_CHILDREN);
 
   return BASE_PRICE + extraChildren * PRICE_PER_EXTRA_CHILD;
+}
+
+export function getBirthdayPrice(birthday: Birthday): number {
+  return birthday.priceOverride ?? calculateBirthdayPrice(birthday.childCount);
+}
+
+export function validateBirthdayPrice(text: string): number | string {
+  const price = Number(text);
+
+  if (!text.trim() || !Number.isFinite(price) || price < 0) {
+    return 'Enter a price of 0 or more.';
+  }
+  if (price > MAX_PRICE) return `The price can be at most ${MAX_PRICE} MKD.`;
+
+  return price;
+}
+
+export function toBirthdaySaleId(birthdayId: string): string {
+  return `birthday_${birthdayId}`;
+}
+
+export function findBirthdayForSale(
+  birthdays: Birthday[],
+  sale: Sale,
+): Birthday | null {
+  return (
+    birthdays.find((birthday) => toBirthdaySaleId(birthday.id) === sale.id) ??
+    null
+  );
 }
 
 export function toBirthdayFormValues(birthday: Birthday): BirthdayFormValues {
@@ -67,6 +98,9 @@ export function validateBirthday(
   if (!day) return 'The date of the booking is not valid.';
   if (!values.parentName.trim() || !values.childName.trim()) {
     return 'Enter the parent name and the child name.';
+  }
+  if (!PHONE_PATTERN.test(values.phone.trim())) {
+    return 'Enter a phone number (at least 6 digits, like 070 123 456).';
   }
   if (!isWholeNumberBetween(childAge, 1, MAX_CHILD_AGE)) {
     return `The age must be a whole number from 1 to ${MAX_CHILD_AGE}.`;
@@ -110,12 +144,12 @@ export function getBirthdaysForDate(
 
 export function birthdayToSale(birthday: Birthday): Sale {
   return {
-    id: `birthday_${birthday.id}`,
+    id: toBirthdaySaleId(birthday.id),
     businessDate: getBusinessDate(new Date(birthday.startsAt)),
     label: `${birthday.childName} : Birthday`,
     category: 'birthday',
     source: 'birthday',
-    amount: calculateBirthdayPrice(birthday.childCount),
+    amount: getBirthdayPrice(birthday),
     durationMinutes: PARTY_LENGTH_MINUTES,
     startedAt: birthday.startsAt,
     endedAt: birthday.startsAt + PARTY_LENGTH_MINUTES * 60 * 1000,

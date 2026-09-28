@@ -5,10 +5,13 @@ import {
   calculateBirthdayPrice,
   canChangeBirthday,
   emptyBirthdayForm,
+  findBirthdayForSale,
+  getBirthdayPrice,
   getBirthdaySales,
   getBirthdaysForDate,
   toBirthdayFormValues,
   validateBirthday,
+  validateBirthdayPrice,
   type BirthdayFormValues,
 } from './birthday';
 
@@ -21,12 +24,13 @@ function makeBirthday(overrides: Partial<Birthday>): Birthday {
     id: 'b1',
     startsAt: at(26, 12),
     parentName: 'Elena',
-    phone: '',
+    phone: '070 123 456',
     childName: 'Mila',
     childAge: 7,
     childCount: 20,
     present3d: '',
     description: '',
+    priceOverride: null,
     createdBy: 'u1',
     ...overrides,
   };
@@ -36,6 +40,7 @@ function makeForm(overrides: Partial<BirthdayFormValues>): BirthdayFormValues {
   return {
     ...emptyBirthdayForm,
     parentName: 'Elena',
+    phone: '070 123 456',
     childName: 'Mila',
     childAge: '7',
     childCount: '20',
@@ -60,14 +65,53 @@ describe('calculateBirthdayPrice', () => {
   });
 });
 
+describe('getBirthdayPrice', () => {
+  it('uses the normal price when the admin has not changed it', () => {
+    expect(getBirthdayPrice(makeBirthday({ childCount: 30 }))).toBe(10250);
+  });
+
+  it('uses the price the admin set, even 0', () => {
+    expect(getBirthdayPrice(makeBirthday({ priceOverride: 7000 }))).toBe(7000);
+    expect(getBirthdayPrice(makeBirthday({ priceOverride: 0 }))).toBe(0);
+  });
+});
+
+describe('validateBirthdayPrice', () => {
+  it('reads a valid price', () => {
+    expect(validateBirthdayPrice('7500')).toBe(7500);
+    expect(validateBirthdayPrice('0')).toBe(0);
+  });
+
+  it.each(['', '  ', 'abc', '-100', '100001'])('rejects "%s"', (text) => {
+    expect(typeof validateBirthdayPrice(text)).toBe('string');
+  });
+});
+
+describe('findBirthdayForSale', () => {
+  it('finds the booking behind a birthday sale', () => {
+    const birthdays = [makeBirthday({ id: 'a' }), makeBirthday({ id: 'b' })];
+    const sale = birthdayToSale(birthdays[1]);
+
+    expect(findBirthdayForSale(birthdays, sale)?.id).toBe('b');
+  });
+
+  it('returns null for a normal sale', () => {
+    const sale = { ...birthdayToSale(makeBirthday({})), id: 'xyz' };
+    expect(findBirthdayForSale([makeBirthday({})], sale)).toBeNull();
+  });
+});
+
 describe('validateBirthday', () => {
   it('turns the form into a booking with one start timestamp', () => {
     expect(
-      validateBirthday(makeForm({ parentName: '  Elena ' }), '2026-09-26'),
+      validateBirthday(
+        makeForm({ parentName: '  Elena ', phone: ' +389 70/123-456 ' }),
+        '2026-09-26',
+      ),
     ).toEqual({
       startsAt: at(26, 14, 30),
       parentName: 'Elena',
-      phone: '',
+      phone: '+389 70/123-456',
       childName: 'Mila',
       childAge: 7,
       childCount: 20,
@@ -84,6 +128,9 @@ describe('validateBirthday', () => {
   it.each([
     ['an empty parent name', { parentName: '  ' }],
     ['an empty child name', { childName: '' }],
+    ['a missing phone', { phone: '   ' }],
+    ['a too short phone', { phone: '12345' }],
+    ['a phone with letters', { phone: '070 ABC 456' }],
     ['a missing age', { childAge: '' }],
     ['a half age', { childAge: '6.5' }],
     ['zero children', { childCount: '0' }],
@@ -148,6 +195,12 @@ describe('birthdayToSale', () => {
     expect(sale.category).toBe('birthday');
     expect(sale.amount).toBe(10250);
     expect(sale.endedAt - sale.startedAt).toBe(2 * 60 * 60 * 1000);
+  });
+
+  it('uses the price the admin set', () => {
+    expect(birthdayToSale(makeBirthday({ priceOverride: 6000 })).amount).toBe(
+      6000,
+    );
   });
 
   it('counts a party after midnight for the previous business day', () => {

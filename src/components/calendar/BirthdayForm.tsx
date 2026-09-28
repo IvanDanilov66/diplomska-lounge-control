@@ -36,7 +36,9 @@ export default function BirthdayForm({
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
-  const price = calculateBirthdayPrice(Number(values.childCount) || 0);
+  const priceOverride = birthday?.priceOverride ?? null;
+  const price =
+    priceOverride ?? calculateBirthdayPrice(Number(values.childCount) || 0);
 
   function field(name: keyof BirthdayFormValues) {
     return {
@@ -111,9 +113,10 @@ export default function BirthdayForm({
       />
       <Input
         type="tel"
-        placeholder="Phone Number (Optional)"
+        placeholder="Phone Number"
         aria-label="Phone number"
         maxLength={30}
+        required
         {...field('phone')}
       />
       <Input
@@ -171,6 +174,7 @@ export default function BirthdayForm({
       <div className="flex items-center justify-between gap-4 md:col-span-2">
         <span className="text-muted">
           Price: <strong className="text-success">{price} MKD</strong>
+          {priceOverride !== null && ' (set by admin)'}
         </span>
         <Button type="submit" disabled={isSaving}>
           {isSaving ? 'Saving…' : birthday ? 'Save Changes' : 'Add Birthday'}

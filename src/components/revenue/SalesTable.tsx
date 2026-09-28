@@ -16,15 +16,19 @@ const sourceLabels: Record<SaleSource, string> = {
 type SalesTableProps = {
   sales: Sale[];
   isLoading: boolean;
+  canEditBirthdays: boolean;
   onEdit: (sale: Sale) => void;
   onDelete: (sale: Sale) => void;
+  onEditBirthday: (sale: Sale) => void;
 };
 
 export default function SalesTable({
   sales,
   isLoading,
+  canEditBirthdays,
   onEdit,
   onDelete,
+  onEditBirthday,
 }: SalesTableProps) {
   return (
     <Table>
@@ -54,7 +58,19 @@ export default function SalesTable({
             </Td>
             <Td>
               {sale.source === 'birthday' ? (
-                <span className="text-xs text-muted">Edit in calendar</span>
+                canEditBirthdays ? (
+                  <div className="flex justify-end">
+                    <Button
+                      size="sm"
+                      onClick={() => onEditBirthday(sale)}
+                      aria-label={`Change the price of ${sale.label}`}
+                    >
+                      <Edit2 size={16} />
+                    </Button>
+                  </div>
+                ) : (
+                  <span className="text-xs text-muted">Edit in calendar</span>
+                )
               ) : (
                 <div className="flex justify-end gap-2">
                   <Button

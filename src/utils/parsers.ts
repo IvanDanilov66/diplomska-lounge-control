@@ -135,6 +135,9 @@ export function parseBirthday(id: string, data: DocumentData): Birthday | null {
     childCount: data.childCount,
     present3d: toText(data.present3d),
     description: toText(data.description),
+    priceOverride: isValidAmount(data.priceOverride)
+      ? data.priceOverride
+      : null,
     createdBy: toText(data.createdBy),
   };
 }

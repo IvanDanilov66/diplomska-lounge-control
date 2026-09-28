@@ -88,7 +88,7 @@ function DeleteSaleForm({
         <Textarea
           rows={3}
           maxLength={300}
-          placeholder="e.g. Entered twice by mistake"
+          placeholder="Write your reason here"
           value={reason}
           onChange={(e) => setReason(e.target.value)}
         />

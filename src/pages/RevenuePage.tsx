@@ -1,6 +1,7 @@
 import { Download } from 'lucide-react';
 import { useState } from 'react';
 import { useCurrentUser } from '../auth/AuthContext';
+import BirthdayPriceDialog from '../components/revenue/BirthdayPriceDialog';
 import DeleteSaleDialog from '../components/revenue/DeleteSaleDialog';
 import EditSaleDialog from '../components/revenue/EditSaleDialog';
 import ManualSaleForm from '../components/revenue/ManualSaleForm';
@@ -15,6 +16,7 @@ import { useProducts } from '../hooks/useProducts';
 import { useSalesForDate } from '../hooks/useSalesForDate';
 import { useServerNow } from '../hooks/useServerNow';
 import { useStations } from '../hooks/useStations';
+import { setBirthdayPrice } from '../services/birthdays';
 import {
   addSale,
   deleteSale,
@@ -22,9 +24,10 @@ import {
   OutOfStockError,
   sellProduct,
 } from '../services/sales';
+import type { Birthday } from '../types/birthday';
 import type { Product } from '../types/product';
 import type { NewSale, Sale } from '../types/sale';
-import { getBirthdaySales } from '../utils/birthday';
+import { findBirthdayForSale, getBirthdaySales } from '../utils/birthday';
 import { salesToCsv } from '../utils/csv';
 import { getBusinessDate, getBusinessDayRange } from '../utils/date';
 import { downloadTextFile } from '../utils/download';
@@ -40,6 +43,7 @@ export default function RevenuePage() {
   const [actionError, setActionError] = useState('');
   const [editingSale, setEditingSale] = useState<Sale | null>(null);
   const [deletingSale, setDeletingSale] = useState<Sale | null>(null);
+  const [pricingBirthday, setPricingBirthday] = useState<Birthday | null>(null);
 
   const now = useServerNow(60_000);
   const dayRange = getBusinessDayRange(selectedDate);
@@ -50,6 +54,7 @@ export default function RevenuePage() {
   const products = useProducts();
 
   const reasonRequired = user.role === 'employee';
+  const isAdmin = user.role === 'admin';
 
   const daySales = [
     ...sales.data,
@@ -91,6 +96,17 @@ export default function RevenuePage() {
 
   async function handleConfirmDelete(sale: Sale, reason: string) {
     await deleteSale(sale, reason, user);
+  }
+
+  function handleEditBirthday(sale: Sale) {
+    setPricingBirthday(findBirthdayForSale(birthdays.data, sale));
+  }
+
+  async function handleSaveBirthdayPrice(
+    birthday: Birthday,
+    price: number | null,
+  ) {
+    await setBirthdayPrice(birthday.id, price);
   }
 
   function handleExport() {
@@ -173,8 +189,10 @@ export default function RevenuePage() {
       <SalesTable
         sales={daySales}
         isLoading={sales.isLoading}
+        canEditBirthdays={isAdmin}
         onEdit={setEditingSale}
         onDelete={setDeletingSale}
+        onEditBirthday={handleEditBirthday}
       />
 
       <EditSaleDialog
@@ -188,6 +206,11 @@ export default function RevenuePage() {
         reasonRequired={reasonRequired}
         onClose={() => setDeletingSale(null)}
         onDelete={handleConfirmDelete}
+      />
+      <BirthdayPriceDialog
+        birthday={pricingBirthday}
+        onClose={() => setPricingBirthday(null)}
+        onSave={handleSaveBirthdayPrice}
       />
     </Panel>
   );

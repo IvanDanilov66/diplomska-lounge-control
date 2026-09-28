@@ -43,7 +43,11 @@ export async function addBirthday(
   birthday: BirthdayInput,
   userId: string,
 ): Promise<void> {
-  await addDoc(birthdaysRef, { ...birthday, createdBy: userId });
+  await addDoc(birthdaysRef, {
+    ...birthday,
+    priceOverride: null,
+    createdBy: userId,
+  });
 }
 
 export async function updateBirthday(
@@ -55,4 +59,11 @@ export async function updateBirthday(
 
 export async function deleteBirthday(birthdayId: string): Promise<void> {
   await deleteDoc(doc(db, 'birthdays', birthdayId));
+}
+
+export async function setBirthdayPrice(
+  birthdayId: string,
+  priceOverride: number | null,
+): Promise<void> {
+  await updateDoc(doc(db, 'birthdays', birthdayId), { priceOverride });
 }
