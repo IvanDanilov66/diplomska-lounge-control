@@ -1,9 +1,17 @@
-import { Plus, Trash2 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import { addStation, deleteStation } from '../../services/stations';
+import { GripVertical, Plus, Trash2 } from 'lucide-react';
+import { useState, type DragEvent, type FormEvent } from 'react';
+import {
+  addStation,
+  deleteStation,
+  reorderStations,
+} from '../../services/stations';
 import type { Station, StationType } from '../../types/station';
 import { formatAmount } from '../../utils/money';
-import { getNextOrder } from '../../utils/station';
+import {
+  getNextOrder,
+  getOrderChanges,
+  moveStation,
+} from '../../utils/station';
 import Button from '../ui/Button';
 import FormError from '../ui/FormError';
 import Input from '../ui/Input';
@@ -31,6 +39,8 @@ export default function StationSettings({
   const [price, setPrice] = useState('');
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -83,6 +93,43 @@ export default function StationSettings({
     }
   }
 
+  function handleDragStart(e: DragEvent<HTMLTableRowElement>, id: string) {
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', id);
+    setDraggedId(id);
+  }
+
+  function handleDragOver(e: DragEvent<HTMLTableRowElement>, id: string) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    setOverId(id);
+  }
+
+  function handleDragEnd() {
+    setDraggedId(null);
+    setOverId(null);
+  }
+
+  async function handleDrop(
+    e: DragEvent<HTMLTableRowElement>,
+    targetId: string,
+  ) {
+    e.preventDefault();
+    const id = e.dataTransfer.getData('text/plain');
+    handleDragEnd();
+
+    const changes = getOrderChanges(moveStation(stations, id, targetId));
+    if (changes.length === 0) return;
+
+    setError('');
+    try {
+      await reorderStations(changes);
+    } catch (err) {
+      console.error(err);
+      setError('Could not save the new order.');
+    }
+  }
+
   return (
     <Panel>
       <h2 className="mb-4 text-2xl font-semibold">Stations</h2>
@@ -132,6 +179,9 @@ export default function StationSettings({
       <Table>
         <thead>
           <tr>
+            <Th>
+              <span className="sr-only">Drag to reorder</span>
+            </Th>
             <Th>Name</Th>
             <Th>Type</Th>
             <Th>Price / min</Th>
@@ -142,7 +192,19 @@ export default function StationSettings({
         </thead>
         <tbody>
           {stations.map((station) => (
-            <tr key={station.id}>
+            <tr
+              key={station.id}
+              draggable
+              onDragStart={(e) => handleDragStart(e, station.id)}
+              onDragOver={(e) => handleDragOver(e, station.id)}
+              onDragLeave={() => setOverId(null)}
+              onDrop={(e) => handleDrop(e, station.id)}
+              onDragEnd={handleDragEnd}
+              className={`cursor-grab transition-colors ${draggedId === station.id ? 'opacity-40' : ''} ${overId === station.id && draggedId !== station.id ? 'bg-accent/15' : ''}`}
+            >
+              <Td className="w-8 text-muted">
+                <GripVertical size={18} aria-hidden />
+              </Td>
               <Td className="font-semibold">{station.name}</Td>
               <Td>{station.type}</Td>
               <Td>{formatAmount(station.pricePerMinute)} MKD</Td>
@@ -160,20 +222,25 @@ export default function StationSettings({
           ))}
           {!isLoading && stations.length === 0 && (
             <tr>
-              <Td colSpan={4} className="text-center text-muted">
+              <Td colSpan={5} className="text-center text-muted">
                 No stations yet.
               </Td>
             </tr>
           )}
           {isLoading && (
             <tr>
-              <Td colSpan={4} className="text-center text-muted">
+              <Td colSpan={5} className="text-center text-muted">
                 Loading…
               </Td>
             </tr>
           )}
         </tbody>
       </Table>
+      {stations.length > 1 && (
+        <p className="mt-2 text-sm text-muted">
+          Drag a row with the mouse to change the order of the station cards.
+        </p>
+      )}
     </Panel>
   );
 }

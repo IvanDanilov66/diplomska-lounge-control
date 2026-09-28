@@ -74,6 +74,15 @@ describe('stations: settings', () => {
     await assertFails(addDoc(collection(employeeDb(), 'stations'), station));
   });
 
+  it('lets only the admin change the order of the stations', async () => {
+    await assertSucceeds(
+      updateDoc(doc(adminDb(), 'stations/ps1'), { order: 3 }),
+    );
+    await assertFails(
+      updateDoc(doc(employeeDb(), 'stations/ps1'), { order: 4 }),
+    );
+  });
+
   it('does not let an employee change the price per minute', async () => {
     await assertFails(
       updateDoc(doc(employeeDb(), 'stations/ps1'), { pricePerMinute: 1 }),

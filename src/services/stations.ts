@@ -8,12 +8,14 @@ import {
   query,
   runTransaction,
   serverTimestamp,
+  writeBatch,
   type Transaction,
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import type { Station, StationSession, StationType } from '../types/station';
 import type { AppUser } from '../types/user';
 import { parseStation } from '../utils/parsers';
+import type { OrderChange } from '../utils/station';
 import { parseTab } from '../utils/tab';
 import {
   createTimerAuditEntry,
@@ -58,6 +60,16 @@ export async function addStation(station: NewStation): Promise<void> {
 
 export async function deleteStation(stationId: string): Promise<void> {
   await deleteDoc(doc(db, 'stations', stationId));
+}
+
+export async function reorderStations(changes: OrderChange[]): Promise<void> {
+  const batch = writeBatch(db);
+
+  for (const { id, order } of changes) {
+    batch.update(doc(db, 'stations', id), { order });
+  }
+
+  await batch.commit();
 }
 
 export class ReasonRequiredError extends Error {
