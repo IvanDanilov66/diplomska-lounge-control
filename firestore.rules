@@ -1,0 +1,65 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Who is asking? ----------
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isStaff() {
+      return isSignedIn() && userRole() in ['admin', 'employee'];
+    }
+
+    function isAdmin() {
+      return isSignedIn() && userRole() == 'admin';
+    }
+
+    // ---------- Is the data valid? ----------
+
+    function hasExactly(fields) {
+      return request.resource.data.keys().hasAll(fields)
+        && request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidName(value) {
+      return value is string && value.size() > 0 && value.size() <= 50;
+    }
+
+    function isValidAmount(value) {
+      return value is number && value >= 0 && value <= 100000;
+    }
+
+    // ---------- Collections ----------
+
+    match /users/{userId} {
+      allow read: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    match /products/{productId} {
+      allow read: if isStaff();
+      allow create, update: if isAdmin()
+        && hasExactly(['name', 'price'])
+        && isValidName(request.resource.data.name)
+        && isValidAmount(request.resource.data.price);
+      allow delete: if isAdmin();
+    }
+
+    match /stations/{stationId} {
+      allow read: if isStaff();
+      allow create, update: if isAdmin()
+        && hasExactly(['name', 'type', 'pricePerMinute', 'order'])
+        && isValidName(request.resource.data.name)
+        && request.resource.data.type in ['PS5', 'VR', 'PC']
+        && isValidAmount(request.resource.data.pricePerMinute)
+        && request.resource.data.order is int;
+      allow delete: if isAdmin();
+    }
+  }
+}
