@@ -1,7 +1,9 @@
 import { Pause, Play, Plus, Square } from 'lucide-react';
+import { useState } from 'react';
 import type { Station, TimerView } from '../../types/station';
 import type { Tab } from '../../types/tab';
 import { formatAmount } from '../../utils/money';
+import { calculateTimePrice } from '../../utils/pricing';
 import { getStationStatus } from '../../utils/stationStatus';
 import { formatTimer } from '../../utils/time';
 import Button from '../ui/Button';
@@ -10,10 +12,21 @@ import Panel from '../ui/Panel';
 import Select from '../ui/Select';
 import StatusBadge from './StatusBadge';
 
+export type StationActions = {
+  addMinutes: (minutes: number, tabId: string | null) => void;
+  startStopwatch: (tabId: string | null) => void;
+  pause: () => void;
+  resume: () => void;
+  stop: () => void;
+  setStartTime: (time: string) => void;
+  selectTab: (tabId: string | null) => void;
+};
+
 type StationCardProps = {
   station: Station;
   timer: TimerView;
   tabs: Tab[];
+  actions: StationActions;
 };
 
 const quickAddMinutes = [5, 10, 15, 30];
@@ -22,10 +35,43 @@ export default function StationCard({
   station,
   timer,
   tabs,
+  actions,
 }: StationCardProps) {
+  const [customMinutes, setCustomMinutes] = useState('');
+  const [startTime, setStartTime] = useState('');
+  const [idleTabId, setIdleTabId] = useState('');
+
   const status = getStationStatus(timer);
   const hasSession = timer.mode !== null;
-  const totalPrice = timer.billedMinutes * station.pricePerMinute;
+  const selectedTabId = hasSession ? (timer.tabId ?? '') : idleTabId;
+  const tabForNewSession = idleTabId || null;
+  const totalPrice = calculateTimePrice(
+    timer.billedMinutes,
+    station.pricePerMinute,
+  );
+
+  function handleCustomAdd() {
+    const minutes = Number(customMinutes);
+    if (!Number.isInteger(minutes) || minutes === 0) return;
+
+    actions.addMinutes(minutes, tabForNewSession);
+    setCustomMinutes('');
+  }
+
+  function handleSetStart() {
+    if (!startTime) return;
+
+    actions.setStartTime(startTime);
+    setStartTime('');
+  }
+
+  function handleTabChange(tabId: string) {
+    if (hasSession) {
+      actions.selectTab(tabId || null);
+    } else {
+      setIdleTabId(tabId);
+    }
+  }
 
   return (
     <Panel
@@ -50,27 +96,60 @@ export default function StationCard({
 
       <div className="grid grid-cols-4 gap-2 max-md:grid-cols-2">
         {quickAddMinutes.map((minutes) => (
-          <Button key={minutes} variant="ghost" size="sm">
+          <Button
+            key={minutes}
+            variant="ghost"
+            size="sm"
+            onClick={() => actions.addMinutes(minutes, tabForNewSession)}
+          >
             +{minutes}m
           </Button>
         ))}
       </div>
 
       <div className="flex gap-2">
-        <Input type="number" placeholder="Custom (min)" />
-        <Button className="shrink-0" title="Add time" aria-label="Add time">
+        <Input
+          type="number"
+          step={1}
+          placeholder="Custom (min)"
+          aria-label="Custom minutes"
+          value={customMinutes}
+          onChange={(e) => setCustomMinutes(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && handleCustomAdd()}
+        />
+        <Button
+          className="shrink-0"
+          title="Add time"
+          aria-label="Add time"
+          onClick={handleCustomAdd}
+        >
           <Plus size={18} />
         </Button>
       </div>
 
       {timer.isRunning && (
         <div className="flex gap-2">
-          <Input type="time" aria-label="Exact start time" />
-          <Button className="shrink-0">Set start</Button>
+          <Input
+            type="time"
+            aria-label="Exact start time"
+            value={startTime}
+            onChange={(e) => setStartTime(e.target.value)}
+          />
+          <Button
+            className="shrink-0"
+            onClick={handleSetStart}
+            disabled={!startTime}
+          >
+            Set start
+          </Button>
         </div>
       )}
 
-      <Select defaultValue={timer.tabId ?? ''} aria-label="Customer tab">
+      <Select
+        value={selectedTabId}
+        onChange={(e) => handleTabChange(e.target.value)}
+        aria-label="Customer tab"
+      >
         <option value="">-- No Tab (Direct Pay) --</option>
         {tabs.map((tab) => (
           <option key={tab.id} value={tab.id}>
@@ -88,24 +167,33 @@ export default function StationCard({
 
       <div className="flex flex-col gap-2">
         {!hasSession && (
-          <Button variant="success" className="border-dashed">
+          <Button
+            variant="success"
+            className="border-dashed"
+            onClick={() => actions.startStopwatch(tabForNewSession)}
+          >
             <Play size={18} /> Start Free Time (Stopwatch)
           </Button>
         )}
         <div className="flex gap-2">
           {timer.isRunning ? (
-            <Button variant="ghost" className="flex-1">
+            <Button variant="ghost" className="flex-1" onClick={actions.pause}>
               <Pause size={18} /> Pause
             </Button>
           ) : (
-            <Button className="flex-1" disabled={!hasSession}>
+            <Button
+              className="flex-1"
+              disabled={!hasSession}
+              onClick={actions.resume}
+            >
               <Play size={18} /> Resume
             </Button>
           )}
           <Button
             variant="danger"
             className="flex-1"
-            disabled={timer.billedMinutes === 0}
+            disabled={!hasSession}
+            onClick={actions.stop}
           >
             <Square size={18} /> Stop
           </Button>

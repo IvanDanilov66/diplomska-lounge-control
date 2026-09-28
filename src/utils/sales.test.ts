@@ -9,6 +9,7 @@ const station: Station = {
   type: 'PS5',
   pricePerMinute: 5,
   order: 0,
+  session: null,
 };
 
 describe('getSaleTimestamp', () => {

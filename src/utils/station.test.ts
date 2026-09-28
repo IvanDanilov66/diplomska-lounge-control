@@ -3,7 +3,7 @@ import type { Station } from '../types/station';
 import { getNextOrder, sortByOrder } from './station';
 
 function makeStation(id: string, order: number): Station {
-  return { id, name: id, type: 'PS5', pricePerMinute: 5, order };
+  return { id, name: id, type: 'PS5', pricePerMinute: 5, order, session: null };
 }
 
 describe('sortByOrder', () => {

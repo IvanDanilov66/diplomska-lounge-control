@@ -79,6 +79,28 @@ service cloud.firestore {
             || request.resource.data.stock == resource.data.stock + 1);
     }
 
+      function isValidStationFields(station) {
+      return station.keys().hasAll(['name', 'type', 'pricePerMinute', 'order'])
+        && station.keys().hasOnly(['name', 'type', 'pricePerMinute', 'order', 'session'])
+        && isValidName(station.name)
+        && station.type in ['PS5', 'VR', 'PC']
+        && isValidAmount(station.pricePerMinute)
+        && station.order is int;
+    }
+
+    function isValidSession(session) {
+      return session == null || (
+        session is map
+        && hasExactly(session, ['mode', 'startedAt', 'plannedMinutes', 'runningSince', 'elapsedMs', 'tabId'])
+        && session.mode in ['countdown', 'stopwatch']
+        && session.startedAt is int
+        && session.plannedMinutes is int && session.plannedMinutes >= 0 && session.plannedMinutes <= 1440
+        && (session.runningSince == null || session.runningSince is int)
+        && session.elapsedMs is int && session.elapsedMs >= 0
+        && (session.tabId == null || session.tabId is string)
+      );
+    }
+
     function isValidSale(sale) {
       return hasExactly(sale, ['businessDate', 'label', 'category', 'source', 'amount', 'durationMinutes',
                                'startedAt', 'endedAt', 'stationId', 'productId', 'customerName', 'createdBy'])
@@ -143,12 +165,15 @@ service cloud.firestore {
 
     match /stations/{stationId} {
       allow read: if isStaff();
-      allow create, update: if isAdmin()
+      allow create: if isAdmin()
         && hasExactly(request.resource.data, ['name', 'type', 'pricePerMinute', 'order'])
-        && isValidName(request.resource.data.name)
-        && request.resource.data.type in ['PS5', 'VR', 'PC']
-        && isValidAmount(request.resource.data.pricePerMinute)
-        && request.resource.data.order is int;
+        && isValidStationFields(request.resource.data);
+      allow update: if (isAdmin()
+          && isValidStationFields(request.resource.data)
+          && isValidSession(request.resource.data.get('session', null)))
+        || (isStaff()
+          && changesOnly(['session'])
+          && isValidSession(request.resource.data.session));
       allow delete: if isAdmin();
     }
 

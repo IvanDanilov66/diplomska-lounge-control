@@ -1,6 +1,7 @@
 import type { Product } from '../types/product';
 import type { Sale, SaleCategory, SaleSource } from '../types/sale';
 import type { Station, StationType } from '../types/station';
+import { parseSession } from './timer';
 
 type DocumentData = Record<string, unknown>;
 
@@ -70,6 +71,7 @@ export function parseStation(id: string, data: DocumentData): Station | null {
     type: data.type,
     pricePerMinute: data.pricePerMinute,
     order: typeof data.order === 'number' ? data.order : 0,
+    session: parseSession(data.session),
   };
 }
 

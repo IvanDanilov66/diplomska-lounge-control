@@ -30,7 +30,7 @@ describe('parseProduct', () => {
 });
 
 describe('parseStation', () => {
-  it('reads a valid station', () => {
+  it('reads a valid station without a session', () => {
     expect(
       parseStation('s1', {
         name: 'PS5 #1',
@@ -44,7 +44,29 @@ describe('parseStation', () => {
       type: 'PS5',
       pricePerMinute: 5,
       order: 2,
+      session: null,
     });
+  });
+
+  it('reads the running session of a station', () => {
+    const session = {
+      mode: 'countdown',
+      startedAt: 1000,
+      plannedMinutes: 30,
+      runningSince: 1000,
+      elapsedMs: 0,
+      tabId: null,
+    };
+
+    expect(
+      parseStation('s1', {
+        name: 'PS5 #1',
+        type: 'PS5',
+        pricePerMinute: 5,
+        order: 2,
+        session,
+      })?.session,
+    ).toEqual(session);
   });
 
   it('uses order 0 when the order is missing', () => {
