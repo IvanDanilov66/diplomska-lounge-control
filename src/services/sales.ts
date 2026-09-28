@@ -5,11 +5,14 @@ import {
   onSnapshot,
   query,
   runTransaction,
+  serverTimestamp,
   where,
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import type { NewSale, Sale } from '../types/sale';
+import type { AppUser } from '../types/user';
 import { parseSale } from '../utils/parsers';
+import type { SaleChanges } from '../utils/saleEdit';
 
 const salesRef = collection(db, 'sales');
 
@@ -64,20 +67,85 @@ export async function sellProduct(
   });
 }
 
-export async function deleteSale(sale: Sale): Promise<void> {
+export async function editSale(
+  sale: Sale,
+  changes: SaleChanges,
+  reason: string,
+  editor: AppUser,
+): Promise<void> {
   const saleRef = doc(db, 'sales', sale.id);
 
   await runTransaction(db, async (transaction) => {
-    if (sale.productId) {
-      const productRef = doc(db, 'products', sale.productId);
+    const snapshot = await transaction.get(saleRef);
+    const current = snapshot.data();
+
+    if (!current) throw new Error('This sale no longer exists.');
+
+    const editCount =
+      (typeof current.editCount === 'number' ? current.editCount : 0) + 1;
+
+    transaction.update(saleRef, { ...changes, editCount });
+    transaction.set(doc(db, 'auditLog', `${sale.id}_${editCount}`), {
+      action: 'edit',
+      saleId: sale.id,
+      saleLabel: current.label,
+      businessDate: current.businessDate,
+      before: {
+        amount: current.amount,
+        durationMinutes: current.durationMinutes ?? 0,
+      },
+      after: changes,
+      reason,
+      userId: editor.uid,
+      userName: editor.displayName,
+      at: serverTimestamp(),
+    });
+  });
+}
+
+export async function deleteSale(
+  sale: Sale,
+  reason: string,
+  editor: AppUser,
+): Promise<void> {
+  const saleRef = doc(db, 'sales', sale.id);
+
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(saleRef);
+    const current = snapshot.data();
+
+    if (!current) throw new Error('This sale no longer exists.');
+
+    let productStock: number | null = null;
+    const productRef = sale.productId
+      ? doc(db, 'products', sale.productId)
+      : null;
+
+    if (productRef) {
       const product = await transaction.get(productRef);
       const stock = product.data()?.stock;
+      productStock = typeof stock === 'number' ? stock : null;
+    }
 
-      if (typeof stock === 'number') {
-        transaction.update(productRef, { stock: stock + 1 });
-      }
+    if (productRef && productStock !== null) {
+      transaction.update(productRef, { stock: productStock + 1 });
     }
 
     transaction.delete(saleRef);
+    transaction.set(doc(db, 'auditLog', `${sale.id}_deleted`), {
+      action: 'delete',
+      saleId: sale.id,
+      saleLabel: current.label,
+      businessDate: current.businessDate,
+      before: {
+        amount: current.amount,
+        durationMinutes: current.durationMinutes ?? 0,
+      },
+      after: null,
+      reason,
+      userId: editor.uid,
+      userName: editor.displayName,
+      at: serverTimestamp(),
+    });
   });
 }

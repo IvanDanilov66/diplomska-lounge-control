@@ -1,4 +1,4 @@
-import { Trash2 } from 'lucide-react';
+import { Edit2, Trash2 } from 'lucide-react';
 import type { Sale, SaleSource } from '../../types/sale';
 import { formatAmount } from '../../utils/money';
 import { formatClockTime } from '../../utils/time';
@@ -16,12 +16,14 @@ const sourceLabels: Record<SaleSource, string> = {
 type SalesTableProps = {
   sales: Sale[];
   isLoading: boolean;
+  onEdit: (sale: Sale) => void;
   onDelete: (sale: Sale) => void;
 };
 
 export default function SalesTable({
   sales,
   isLoading,
+  onEdit,
   onDelete,
 }: SalesTableProps) {
   return (
@@ -50,18 +52,27 @@ export default function SalesTable({
             <Td className="font-semibold text-success">
               {formatAmount(sale.amount)}
             </Td>
-            <Td className="text-right">
+            <Td>
               {sale.source === 'birthday' ? (
                 <span className="text-xs text-muted">Edit in calendar</span>
               ) : (
-                <Button
-                  variant="danger"
-                  size="sm"
-                  onClick={() => onDelete(sale)}
-                  aria-label={`Delete ${sale.label}`}
-                >
-                  <Trash2 size={16} />
-                </Button>
+                <div className="flex justify-end gap-2">
+                  <Button
+                    size="sm"
+                    onClick={() => onEdit(sale)}
+                    aria-label={`Edit ${sale.label}`}
+                  >
+                    <Edit2 size={16} />
+                  </Button>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    onClick={() => onDelete(sale)}
+                    aria-label={`Delete ${sale.label}`}
+                  >
+                    <Trash2 size={16} />
+                  </Button>
+                </div>
               )}
             </Td>
           </tr>

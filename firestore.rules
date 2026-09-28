@@ -21,6 +21,16 @@ service cloud.firestore {
       return isSignedIn() && userRole() == 'admin';
     }
 
+    // ---------- Paths ----------
+
+    function saleDoc(saleId) {
+      return /databases/$(database)/documents/sales/$(saleId);
+    }
+
+    function auditDoc(entryId) {
+      return /databases/$(database)/documents/auditLog/$(entryId);
+    }
+
     // ---------- Is the data valid? ----------
 
     function hasExactly(data, fields) {
@@ -49,6 +59,10 @@ service cloud.firestore {
 
     function isOptionalText(value) {
       return value == null || (value is string && value.size() <= 100);
+    }
+
+    function isValidReason(reason) {
+      return reason is string && reason.size() <= 300 && (isAdmin() || reason.size() >= 3);
     }
 
     function isValidProduct(product) {
@@ -82,6 +96,37 @@ service cloud.firestore {
         && isOptionalText(sale.customerName);
     }
 
+    function isValidSaleEdit(saleId) {
+      let after = request.resource.data;
+      return changesOnly(['amount', 'durationMinutes', 'editCount'])
+        && isValidAmount(after.amount)
+        && after.durationMinutes is int && after.durationMinutes >= 0
+        && after.editCount == resource.data.get('editCount', 0) + 1
+        && existsAfter(auditDoc(saleId + '_' + string(after.editCount)));
+    }
+
+    function isValidAuditEntry(entryId, entry) {
+      let saleBefore = get(saleDoc(entry.saleId)).data;
+      return hasExactly(entry, ['action', 'saleId', 'saleLabel', 'businessDate', 'before', 'after',
+                                'reason', 'userId', 'userName', 'at'])
+        && entry.userId == request.auth.uid
+        && entry.userName is string
+        && entry.at == request.time
+        && isValidReason(entry.reason)
+        && entry.before.amount == saleBefore.amount
+        && entry.before.durationMinutes == saleBefore.get('durationMinutes', 0)
+        && (
+          (entry.action == 'edit'
+            && entryId == entry.saleId + '_' + string(getAfter(saleDoc(entry.saleId)).data.editCount)
+            && entry.after.amount == getAfter(saleDoc(entry.saleId)).data.amount
+            && entry.after.durationMinutes == getAfter(saleDoc(entry.saleId)).data.durationMinutes)
+          || (entry.action == 'delete'
+            && entryId == entry.saleId + '_deleted'
+            && entry.after == null
+            && !existsAfter(saleDoc(entry.saleId)))
+        );
+    }
+
     // ---------- Collections ----------
 
     match /users/{userId} {
@@ -110,7 +155,13 @@ service cloud.firestore {
     match /sales/{saleId} {
       allow read: if isStaff();
       allow create: if isStaff() && isValidSale(request.resource.data);
-      allow delete: if isStaff();
+      allow update: if isStaff() && isValidSaleEdit(saleId);
+      allow delete: if isStaff() && existsAfter(auditDoc(saleId + '_deleted'));
+    }
+
+    match /auditLog/{entryId} {
+      allow read: if isAdmin();
+      allow create: if isStaff() && isValidAuditEntry(entryId, request.resource.data);
     }
   }
 }

@@ -1,6 +1,8 @@
 import { Download } from 'lucide-react';
 import { useState } from 'react';
 import { useCurrentUser } from '../auth/AuthContext';
+import DeleteSaleDialog from '../components/revenue/DeleteSaleDialog';
+import EditSaleDialog from '../components/revenue/EditSaleDialog';
 import ManualSaleForm from '../components/revenue/ManualSaleForm';
 import RevenueSummary from '../components/revenue/RevenueSummary';
 import SalesTable from '../components/revenue/SalesTable';
@@ -15,6 +17,7 @@ import { useStations } from '../hooks/useStations';
 import {
   addSale,
   deleteSale,
+  editSale,
   OutOfStockError,
   sellProduct,
 } from '../services/sales';
@@ -24,8 +27,8 @@ import { getBirthdaySales } from '../utils/birthday';
 import { salesToCsv } from '../utils/csv';
 import { getBusinessDate } from '../utils/date';
 import { downloadTextFile } from '../utils/download';
-import { formatAmount } from '../utils/money';
 import { sumAmounts, sumByCategory } from '../utils/revenue';
+import type { SaleChanges } from '../utils/saleEdit';
 import { createDirectSale, getSaleTimestamp } from '../utils/sales';
 
 export default function RevenuePage() {
@@ -35,10 +38,14 @@ export default function RevenuePage() {
   );
   const [now] = useState(() => Date.now());
   const [actionError, setActionError] = useState('');
+  const [editingSale, setEditingSale] = useState<Sale | null>(null);
+  const [deletingSale, setDeletingSale] = useState<Sale | null>(null);
 
   const sales = useSalesForDate(selectedDate);
   const stations = useStations();
   const products = useProducts();
+
+  const reasonRequired = user.role === 'employee';
 
   const daySales = [
     ...sales.data,
@@ -70,24 +77,16 @@ export default function RevenuePage() {
     }
   }
 
-  async function handleDeleteSale(sale: Sale) {
-    const stockNote = sale.productId ? ' It goes back into stock.' : '';
-    if (
-      !window.confirm(
-        `Delete "${sale.label}" (${formatAmount(sale.amount)} MKD) from the revenue?${stockNote}`,
-      )
-    ) {
-      return;
-    }
+  async function handleSaveEdit(
+    sale: Sale,
+    changes: SaleChanges,
+    reason: string,
+  ) {
+    await editSale(sale, changes, reason, user);
+  }
 
-    setActionError('');
-
-    try {
-      await deleteSale(sale);
-    } catch (err) {
-      console.error(err);
-      setActionError(`Could not delete "${sale.label}".`);
-    }
+  async function handleConfirmDelete(sale: Sale, reason: string) {
+    await deleteSale(sale, reason, user);
   }
 
   function handleExport() {
@@ -170,7 +169,21 @@ export default function RevenuePage() {
       <SalesTable
         sales={daySales}
         isLoading={sales.isLoading}
-        onDelete={handleDeleteSale}
+        onEdit={setEditingSale}
+        onDelete={setDeletingSale}
+      />
+
+      <EditSaleDialog
+        sale={editingSale}
+        reasonRequired={reasonRequired}
+        onClose={() => setEditingSale(null)}
+        onSave={handleSaveEdit}
+      />
+      <DeleteSaleDialog
+        sale={deletingSale}
+        reasonRequired={reasonRequired}
+        onClose={() => setDeletingSale(null)}
+        onDelete={handleConfirmDelete}
       />
     </Panel>
   );
