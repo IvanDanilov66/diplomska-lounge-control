@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import type { Birthday } from '../../types/birthday';
+import { formatClockTime } from '../../utils/time';
 
 const bookingColours = ['bg-warning/25', 'bg-success/25', 'bg-danger/25'];
 
@@ -25,15 +26,19 @@ export default function CalendarDay({
     >
       <div className="mb-1 text-right font-bold text-muted">{day}</div>
 
-      {birthdays.map((birthday) => (
-        <div
-          key={birthday.id}
-          title={`${birthday.time} - ${birthday.childName} (${birthday.childAge})`}
-          className="mb-1 truncate rounded border border-border bg-black/50 px-1.5 py-1 text-xs max-md:hidden"
-        >
-          {birthday.time} | {birthday.childName}
-        </div>
-      ))}
+      {birthdays.map((birthday) => {
+        const time = formatClockTime(birthday.startsAt);
+
+        return (
+          <div
+            key={birthday.id}
+            title={`${time} - ${birthday.childName} (${birthday.childAge})`}
+            className="mb-1 truncate rounded border border-border bg-black/50 px-1.5 py-1 text-xs max-md:hidden"
+          >
+            {time} | {birthday.childName}
+          </div>
+        );
+      })}
 
       {birthdays.length > 0 && (
         <div className="text-center text-sm font-bold md:hidden">

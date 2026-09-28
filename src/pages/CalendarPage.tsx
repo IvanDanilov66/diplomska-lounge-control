@@ -2,10 +2,16 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 import CalendarDay from '../components/calendar/CalendarDay';
 import Button from '../components/ui/Button';
+import FormError from '../components/ui/FormError';
 import Panel from '../components/ui/Panel';
-import { mockBirthdays } from '../data/mockBirthdays';
+import { useBirthdays } from '../hooks/useBirthdays';
 import { getBirthdaysForDate } from '../utils/birthday';
-import { getCalendarDays, parseMonthKey, toMonthKey } from '../utils/calendar';
+import {
+  getCalendarDays,
+  getMonthRange,
+  parseMonthKey,
+  toMonthKey,
+} from '../utils/calendar';
 import { toDateKey } from '../utils/date';
 
 const weekdays = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
@@ -26,6 +32,9 @@ export default function CalendarPage() {
   const year = month.getFullYear();
   const monthIndex = month.getMonth();
   const todayKey = toDateKey(today);
+
+  const range = getMonthRange(year, monthIndex);
+  const birthdays = useBirthdays(range.start, range.end);
 
   function changeMonth(offset: number) {
     setSearchParams({
@@ -62,6 +71,10 @@ export default function CalendarPage() {
         </Button>
       </div>
 
+      <div className="mb-4">
+        <FormError message={birthdays.error ?? ''} />
+      </div>
+
       <div className="mb-4 flex flex-wrap gap-4 text-sm text-muted">
         {legend.map(({ label, className }) => (
           <span key={label} className="flex items-center gap-2">
@@ -96,7 +109,7 @@ export default function CalendarPage() {
                 key={dateKey}
                 dateKey={dateKey}
                 day={day}
-                birthdays={getBirthdaysForDate(mockBirthdays, dateKey)}
+                birthdays={getBirthdaysForDate(birthdays.data, dateKey)}
                 isToday={dateKey === todayKey}
               />
             );

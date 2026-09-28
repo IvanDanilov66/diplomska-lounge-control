@@ -10,9 +10,10 @@ import Button from '../components/ui/Button';
 import FormError from '../components/ui/FormError';
 import Input from '../components/ui/Input';
 import Panel from '../components/ui/Panel';
-import { mockBirthdays } from '../data/mockBirthdays';
+import { useBirthdays } from '../hooks/useBirthdays';
 import { useProducts } from '../hooks/useProducts';
 import { useSalesForDate } from '../hooks/useSalesForDate';
+import { useServerNow } from '../hooks/useServerNow';
 import { useStations } from '../hooks/useStations';
 import {
   addSale,
@@ -25,7 +26,7 @@ import type { Product } from '../types/product';
 import type { NewSale, Sale } from '../types/sale';
 import { getBirthdaySales } from '../utils/birthday';
 import { salesToCsv } from '../utils/csv';
-import { getBusinessDate } from '../utils/date';
+import { getBusinessDate, getBusinessDayRange } from '../utils/date';
 import { downloadTextFile } from '../utils/download';
 import { sumAmounts, sumByCategory } from '../utils/revenue';
 import type { SaleChanges } from '../utils/saleEdit';
@@ -36,12 +37,15 @@ export default function RevenuePage() {
   const [selectedDate, setSelectedDate] = useState(() =>
     getBusinessDate(new Date()),
   );
-  const [now] = useState(() => Date.now());
   const [actionError, setActionError] = useState('');
   const [editingSale, setEditingSale] = useState<Sale | null>(null);
   const [deletingSale, setDeletingSale] = useState<Sale | null>(null);
 
+  const now = useServerNow(60_000);
+  const dayRange = getBusinessDayRange(selectedDate);
+
   const sales = useSalesForDate(selectedDate);
+  const birthdays = useBirthdays(dayRange.start, dayRange.end);
   const stations = useStations();
   const products = useProducts();
 
@@ -49,7 +53,7 @@ export default function RevenuePage() {
 
   const daySales = [
     ...sales.data,
-    ...getBirthdaySales(mockBirthdays, selectedDate, now),
+    ...getBirthdaySales(birthdays.data, selectedDate, now),
   ].sort((a, b) => b.endedAt - a.endedAt);
 
   async function saveSale(sale: NewSale) {
@@ -123,7 +127,7 @@ export default function RevenuePage() {
       </div>
 
       <div className="mb-4">
-        <FormError message={sales.error ?? actionError} />
+        <FormError message={sales.error ?? birthdays.error ?? actionError} />
       </div>
 
       <RevenueSummary
