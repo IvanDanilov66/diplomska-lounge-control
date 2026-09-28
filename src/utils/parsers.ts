@@ -47,7 +47,12 @@ function toStringOrNull(value: unknown): string | null {
 export function parseProduct(id: string, data: DocumentData): Product | null {
   if (!isNonEmptyString(data.name) || !isValidAmount(data.price)) return null;
 
-  return { id, name: data.name, price: data.price };
+  return {
+    id,
+    name: data.name,
+    price: data.price,
+    stock: typeof data.stock === 'number' ? data.stock : 0,
+  };
 }
 
 export function parseStation(id: string, data: DocumentData): Station | null {
@@ -93,6 +98,7 @@ export function parseSale(id: string, data: DocumentData): Sale | null {
     startedAt: data.startedAt,
     endedAt: data.endedAt,
     stationId: toStringOrNull(data.stationId),
+    productId: toStringOrNull(data.productId),
     customerName: toStringOrNull(data.customerName),
   };
 }

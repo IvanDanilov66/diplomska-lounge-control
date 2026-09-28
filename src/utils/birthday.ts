@@ -42,6 +42,7 @@ export function birthdayToSale(birthday: Birthday): Sale {
     startedAt,
     endedAt: startedAt + PARTY_LENGTH_MINUTES * 60 * 1000,
     stationId: null,
+    productId: null,
     customerName: birthday.parentName,
   };
 }

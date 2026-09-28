@@ -19,6 +19,7 @@ export type Sale = {
   startedAt: number;
   endedAt: number;
   stationId: string | null;
+  productId: string | null;
   customerName: string | null;
 };
 

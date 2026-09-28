@@ -3,9 +3,11 @@ import {
   collection,
   deleteDoc,
   doc,
+  increment,
   onSnapshot,
   orderBy,
   query,
+  updateDoc,
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import type { Product } from '../types/product';
@@ -30,8 +32,19 @@ export function subscribeToProducts(
   );
 }
 
-export async function addProduct(name: string, price: number): Promise<void> {
-  await addDoc(productsRef, { name, price });
+export async function addProduct(
+  name: string,
+  price: number,
+  stock: number,
+): Promise<void> {
+  await addDoc(productsRef, { name, price, stock });
+}
+
+export async function changeStock(
+  productId: string,
+  amount: number,
+): Promise<void> {
+  await updateDoc(doc(db, 'products', productId), { stock: increment(amount) });
 }
 
 export async function deleteProduct(productId: string): Promise<void> {

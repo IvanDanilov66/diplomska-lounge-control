@@ -12,7 +12,12 @@ import { mockBirthdays } from '../data/mockBirthdays';
 import { useProducts } from '../hooks/useProducts';
 import { useSalesForDate } from '../hooks/useSalesForDate';
 import { useStations } from '../hooks/useStations';
-import { addSale, deleteSale } from '../services/sales';
+import {
+  addSale,
+  deleteSale,
+  OutOfStockError,
+  sellProduct,
+} from '../services/sales';
 import type { Product } from '../types/product';
 import type { NewSale, Sale } from '../types/sale';
 import { getBirthdaySales } from '../utils/birthday';
@@ -48,30 +53,37 @@ export default function RevenuePage() {
     setActionError('');
 
     try {
-      await saveSale(
+      await sellProduct(
         createDirectSale(
           product,
           getSaleTimestamp(selectedDate, '', new Date()),
         ),
+        user.uid,
       );
     } catch (err) {
       console.error(err);
-      setActionError(`Could not sell ${product.name}.`);
+      setActionError(
+        err instanceof OutOfStockError
+          ? err.message
+          : `Could not sell ${product.name}.`,
+      );
     }
   }
 
   async function handleDeleteSale(sale: Sale) {
+    const stockNote = sale.productId ? ' It goes back into stock.' : '';
     if (
       !window.confirm(
-        `Delete "${sale.label}" (${formatAmount(sale.amount)} MKD) from the revenue?`,
+        `Delete "${sale.label}" (${formatAmount(sale.amount)} MKD) from the revenue?${stockNote}`,
       )
-    )
+    ) {
       return;
+    }
 
     setActionError('');
 
     try {
-      await deleteSale(sale.id);
+      await deleteSale(sale);
     } catch (err) {
       console.error(err);
       setActionError(`Could not delete "${sale.label}".`);
@@ -129,8 +141,15 @@ export default function RevenuePage() {
             size="sm"
             className="shrink-0 whitespace-nowrap"
             onClick={() => handleDirectSale(product)}
+            disabled={product.stock <= 0}
+            title={
+              product.stock <= 0 ? 'Out of stock' : `${product.stock} left`
+            }
           >
             + {product.name}
+            <span className={product.stock <= 0 ? 'text-danger' : 'text-muted'}>
+              ({product.stock})
+            </span>
           </Button>
         ))}
         {!products.isLoading && products.data.length === 0 && (

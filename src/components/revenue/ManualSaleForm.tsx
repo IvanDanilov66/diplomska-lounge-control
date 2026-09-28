@@ -2,6 +2,7 @@ import { Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { NewSale } from '../../types/sale';
 import type { Station } from '../../types/station';
+import { calculateTimePrice } from '../../utils/pricing';
 import { createManualSale, getSaleTimestamp } from '../../utils/sales';
 import Button from '../ui/Button';
 import FormError from '../ui/FormError';
@@ -31,7 +32,11 @@ export default function ManualSaleForm({
 
   function suggestAmount(selected: Station | null, minutesText: string) {
     if (selected && minutesText) {
-      setAmount(String(Number(minutesText) * selected.pricePerMinute));
+      setAmount(
+        String(
+          calculateTimePrice(Number(minutesText), selected.pricePerMinute),
+        ),
+      );
     }
   }
 

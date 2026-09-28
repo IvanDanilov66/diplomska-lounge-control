@@ -3,11 +3,20 @@ import { parseProduct, parseSale, parseStation } from './parsers';
 
 describe('parseProduct', () => {
   it('reads a valid product', () => {
-    expect(parseProduct('p1', { name: 'Coca-Cola', price: 100 })).toEqual({
+    expect(
+      parseProduct('p1', { name: 'Coca-Cola', price: 100, stock: 24 }),
+    ).toEqual({
       id: 'p1',
       name: 'Coca-Cola',
       price: 100,
+      stock: 24,
     });
+  });
+
+  it('treats a missing stock as 0', () => {
+    expect(parseProduct('p1', { name: 'Coca-Cola', price: 100 })?.stock).toBe(
+      0,
+    );
   });
 
   it.each([
@@ -65,6 +74,7 @@ describe('parseSale', () => {
     startedAt: 1000,
     endedAt: 1000,
     stationId: null,
+    productId: 'p1',
     customerName: null,
     createdBy: 'u1',
   };
@@ -81,8 +91,15 @@ describe('parseSale', () => {
       startedAt: 1000,
       endedAt: 1000,
       stationId: null,
+      productId: 'p1',
       customerName: null,
     });
+  });
+
+  it('treats a missing productId as null', () => {
+    expect(
+      parseSale('x1', { ...valid, productId: undefined })?.productId,
+    ).toBeNull();
   });
 
   it.each([

@@ -27,12 +27,20 @@ service cloud.firestore {
       return data.keys().hasAll(fields) && data.keys().hasOnly(fields);
     }
 
+    function changesOnly(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
     function isValidName(value) {
       return value is string && value.size() > 0 && value.size() <= 50;
     }
 
     function isValidAmount(value) {
       return value is number && value >= 0 && value <= 100000;
+    }
+
+    function isValidStock(value) {
+      return value is int && value >= 0 && value <= 100000;
     }
 
     function isValidDateKey(value) {
@@ -43,9 +51,23 @@ service cloud.firestore {
       return value == null || (value is string && value.size() <= 100);
     }
 
+    function isValidProduct(product) {
+      return hasExactly(product, ['name', 'price', 'stock'])
+        && isValidName(product.name)
+        && isValidAmount(product.price)
+        && isValidStock(product.stock);
+    }
+
+    function isStockStepByOne() {
+      return changesOnly(['stock'])
+        && isValidStock(request.resource.data.stock)
+        && (request.resource.data.stock == resource.data.stock - 1
+            || request.resource.data.stock == resource.data.stock + 1);
+    }
+
     function isValidSale(sale) {
       return hasExactly(sale, ['businessDate', 'label', 'category', 'source', 'amount', 'durationMinutes',
-                               'startedAt', 'endedAt', 'stationId', 'customerName', 'createdBy'])
+                               'startedAt', 'endedAt', 'stationId', 'productId', 'customerName', 'createdBy'])
         && sale.createdBy == request.auth.uid
         && isValidDateKey(sale.businessDate)
         && sale.label is string && sale.label.size() > 0 && sale.label.size() <= 100
@@ -56,6 +78,7 @@ service cloud.firestore {
         && sale.startedAt is int
         && sale.endedAt is int
         && isOptionalText(sale.stationId)
+        && isOptionalText(sale.productId)
         && isOptionalText(sale.customerName);
     }
 
@@ -67,10 +90,9 @@ service cloud.firestore {
 
     match /products/{productId} {
       allow read: if isStaff();
-      allow create, update: if isAdmin()
-        && hasExactly(request.resource.data, ['name', 'price'])
-        && isValidName(request.resource.data.name)
-        && isValidAmount(request.resource.data.price);
+      allow create: if isAdmin() && isValidProduct(request.resource.data);
+      allow update: if (isAdmin() && isValidProduct(request.resource.data))
+        || (isStaff() && isStockStepByOne());
       allow delete: if isAdmin();
     }
 

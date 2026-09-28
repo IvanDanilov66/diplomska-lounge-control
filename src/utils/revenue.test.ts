@@ -14,6 +14,7 @@ function makeSale(overrides: Partial<Sale>): Sale {
     startedAt: 0,
     endedAt: 0,
     stationId: null,
+    productId: null,
     customerName: null,
     ...overrides,
   };

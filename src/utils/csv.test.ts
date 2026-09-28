@@ -13,6 +13,7 @@ const sale: Sale = {
   startedAt: new Date(2026, 8, 25, 16, 0).getTime(),
   endedAt: new Date(2026, 8, 25, 17, 0).getTime(),
   stationId: 's1',
+  productId: null,
   customerName: null,
 };
 

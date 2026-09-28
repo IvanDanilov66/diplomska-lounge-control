@@ -47,10 +47,13 @@ describe('getSaleTimestamp', () => {
 });
 
 describe('createDirectSale', () => {
-  it('sells a product at its price', () => {
+  it('sells a product at its price and remembers which product it was', () => {
     const at = new Date(2026, 8, 28, 20, 15).getTime();
     expect(
-      createDirectSale({ id: 'p1', name: 'Coca-Cola', price: 100 }, at),
+      createDirectSale(
+        { id: 'p1', name: 'Coca-Cola', price: 100, stock: 5 },
+        at,
+      ),
     ).toEqual({
       businessDate: '2026-09-28',
       label: 'Coca-Cola',
@@ -61,6 +64,7 @@ describe('createDirectSale', () => {
       startedAt: at,
       endedAt: at,
       stationId: null,
+      productId: 'p1',
       customerName: null,
     });
   });
@@ -81,6 +85,7 @@ describe('createManualSale', () => {
     expect(sale.label).toBe('PS5 #1 - 30m');
     expect(sale.category).toBe('PS5');
     expect(sale.stationId).toBe('s1');
+    expect(sale.productId).toBeNull();
     expect(sale.endedAt - sale.startedAt).toBe(30 * 60 * 1000);
   });
 

@@ -39,6 +39,7 @@ export function createDirectSale(product: Product, at: number): NewSale {
     startedAt: at,
     endedAt: at,
     stationId: null,
+    productId: product.id,
     customerName: null,
   };
 }
@@ -68,6 +69,7 @@ export function createManualSale({
     startedAt: at,
     endedAt: at + minutes * 60 * 1000,
     stationId: station ? station.id : null,
+    productId: null,
     customerName: null,
   };
 }

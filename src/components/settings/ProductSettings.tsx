@@ -1,6 +1,10 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { addProduct, deleteProduct } from '../../services/products';
+import {
+  addProduct,
+  changeStock,
+  deleteProduct,
+} from '../../services/products';
 import type { Product } from '../../types/product';
 import { formatAmount } from '../../utils/money';
 import Button from '../ui/Button';
@@ -14,12 +18,20 @@ type ProductSettingsProps = {
   isLoading: boolean;
 };
 
+function isWholeNumber(text: string): boolean {
+  return /^-?\d+$/.test(text.trim());
+}
+
 export default function ProductSettings({
   products,
   isLoading,
 }: ProductSettingsProps) {
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
+  const [stock, setStock] = useState('');
+  const [restockAmounts, setRestockAmounts] = useState<Record<string, string>>(
+    {},
+  );
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
@@ -28,9 +40,14 @@ export default function ProductSettings({
 
     const trimmedName = name.trim();
     const priceValue = Number(price);
+    const stockValue = Number(stock);
 
     if (!trimmedName || !Number.isFinite(priceValue) || priceValue < 0) {
       setError('Enter a name and a price of 0 or more.');
+      return;
+    }
+    if (!isWholeNumber(stock) || stockValue < 0) {
+      setError('Stock must be a whole number of 0 or more.');
       return;
     }
 
@@ -38,14 +55,41 @@ export default function ProductSettings({
     setIsSaving(true);
 
     try {
-      await addProduct(trimmedName, priceValue);
+      await addProduct(trimmedName, priceValue, stockValue);
       setName('');
       setPrice('');
+      setStock('');
     } catch (err) {
       console.error(err);
       setError('Could not save the product. Only admins can change products.');
     } finally {
       setIsSaving(false);
+    }
+  }
+
+  async function handleRestock(product: Product) {
+    const text = restockAmounts[product.id] ?? '';
+    const amount = Number(text);
+
+    if (!isWholeNumber(text) || amount === 0) {
+      setError(
+        'Type how many to add (or a negative number to remove), e.g. 24 or -2.',
+      );
+      return;
+    }
+    if (product.stock + amount < 0) {
+      setError(`${product.name} only has ${product.stock} in stock.`);
+      return;
+    }
+
+    setError('');
+
+    try {
+      await changeStock(product.id, amount);
+      setRestockAmounts({ ...restockAmounts, [product.id]: '' });
+    } catch (err) {
+      console.error(err);
+      setError(`Could not change the stock of ${product.name}.`);
     }
   }
 
@@ -66,7 +110,7 @@ export default function ProductSettings({
 
       <form
         onSubmit={handleSubmit}
-        className="grid gap-4 rounded-lg bg-black/20 p-4 sm:grid-cols-2"
+        className="grid gap-4 rounded-lg bg-black/20 p-4 sm:grid-cols-3"
       >
         <Input
           placeholder="Product Name"
@@ -75,6 +119,7 @@ export default function ProductSettings({
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
+          className="sm:col-span-3"
         />
         <Input
           type="number"
@@ -86,19 +131,32 @@ export default function ProductSettings({
           onChange={(e) => setPrice(e.target.value)}
           required
         />
-        <div className="sm:col-span-2">
-          <FormError message={error} />
-        </div>
-        <Button type="submit" className="sm:col-span-2" disabled={isSaving}>
-          <Plus size={18} /> {isSaving ? 'Saving…' : 'Add Product'}
+        <Input
+          type="number"
+          min={0}
+          step={1}
+          placeholder="Stock"
+          aria-label="Starting stock"
+          value={stock}
+          onChange={(e) => setStock(e.target.value)}
+          required
+        />
+        <Button type="submit" disabled={isSaving}>
+          <Plus size={18} /> {isSaving ? 'Saving…' : 'Add'}
         </Button>
       </form>
+
+      <div className="mt-4">
+        <FormError message={error} />
+      </div>
 
       <Table>
         <thead>
           <tr>
             <Th>Name</Th>
             <Th>Price</Th>
+            <Th>Stock</Th>
+            <Th>Restock</Th>
             <Th>
               <span className="sr-only">Actions</span>
             </Th>
@@ -108,7 +166,40 @@ export default function ProductSettings({
           {products.map((product) => (
             <tr key={product.id}>
               <Td className="font-semibold">{product.name}</Td>
-              <Td>{formatAmount(product.price)} MKD</Td>
+              <Td className="whitespace-nowrap">
+                {formatAmount(product.price)} MKD
+              </Td>
+              <Td
+                className={`font-semibold ${product.stock === 0 ? 'text-danger' : product.stock <= 5 ? 'text-warning' : ''}`}
+              >
+                {product.stock}
+              </Td>
+              <Td>
+                <div className="flex gap-2">
+                  <div className="w-20">
+                    <Input
+                      type="number"
+                      step={1}
+                      placeholder="+24"
+                      aria-label={`Amount to add to ${product.name}`}
+                      value={restockAmounts[product.id] ?? ''}
+                      onChange={(e) =>
+                        setRestockAmounts({
+                          ...restockAmounts,
+                          [product.id]: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleRestock(product)}
+                  >
+                    Update
+                  </Button>
+                </div>
+              </Td>
               <Td className="text-right">
                 <Button
                   variant="danger"
@@ -123,14 +214,14 @@ export default function ProductSettings({
           ))}
           {!isLoading && products.length === 0 && (
             <tr>
-              <Td colSpan={3} className="text-center text-muted">
+              <Td colSpan={5} className="text-center text-muted">
                 No products yet.
               </Td>
             </tr>
           )}
           {isLoading && (
             <tr>
-              <Td colSpan={3} className="text-center text-muted">
+              <Td colSpan={5} className="text-center text-muted">
                 Loading…
               </Td>
             </tr>
