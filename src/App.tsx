@@ -1,17 +1,19 @@
+import { lazy } from 'react';
 import { Route, Routes } from 'react-router';
 import ProtectedRoute from './auth/ProtectedRoute';
 import AppLayout from './layouts/AppLayout';
-import BirthdayDrinksPage from './pages/BirthdayDrinksPage';
-import CalendarDayPage from './pages/CalendarDayPage';
-import CalendarPage from './pages/CalendarPage';
-import HistoryPage from './pages/HistoryPage';
 import LoginPage from './pages/LoginPage';
 import NotFoundPage from './pages/NotFoundPage';
-import RevenuePage from './pages/RevenuePage';
-import SettingsPage from './pages/SettingsPage';
-import StationsPage from './pages/StationsPage';
-import TabDetailPage from './pages/TabDetailPage';
-import TabsPage from './pages/TabsPage';
+
+const BirthdayDrinksPage = lazy(() => import('./pages/BirthdayDrinksPage'));
+const CalendarDayPage = lazy(() => import('./pages/CalendarDayPage'));
+const CalendarPage = lazy(() => import('./pages/CalendarPage'));
+const HistoryPage = lazy(() => import('./pages/HistoryPage'));
+const RevenuePage = lazy(() => import('./pages/RevenuePage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const StationsPage = lazy(() => import('./pages/StationsPage'));
+const TabDetailPage = lazy(() => import('./pages/TabDetailPage'));
+const TabsPage = lazy(() => import('./pages/TabsPage'));
 
 function App() {
   return (

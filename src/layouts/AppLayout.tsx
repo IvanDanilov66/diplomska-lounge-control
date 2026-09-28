@@ -7,6 +7,7 @@ import {
   Settings,
   Users,
 } from 'lucide-react';
+import { Suspense } from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
 import { useCurrentUser } from '../auth/AuthContext';
 import { logOut } from '../auth/authService';
@@ -68,7 +69,11 @@ export default function AppLayout() {
       </header>
 
       <main>
-        <Outlet />
+        <Suspense
+          fallback={<p className="p-8 text-center text-muted">Loading…</p>}
+        >
+          <Outlet />
+        </Suspense>
       </main>
     </>
   );
