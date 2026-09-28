@@ -9,7 +9,12 @@ const auditActions: readonly string[] = [
   'timer-stop',
   'timer-remove-time',
   'timer-start-later',
+  'tab-item-remove',
 ];
+
+function isRemoval(action: AuditAction): boolean {
+  return action === 'delete' || action === 'tab-item-remove';
+}
 
 function isAuditAction(value: unknown): value is AuditAction {
   return typeof value === 'string' && auditActions.includes(value);
@@ -53,7 +58,7 @@ export function parseAuditEntry(
   if (typeof data.saleId !== 'string' || typeof data.saleLabel !== 'string')
     return null;
   if (at === null || before === null) return null;
-  if (data.action !== 'delete' && after === null) return null;
+  if (!isRemoval(data.action) && after === null) return null;
 
   return {
     id,
@@ -63,7 +68,7 @@ export function parseAuditEntry(
     businessDate:
       typeof data.businessDate === 'string' ? data.businessDate : '',
     before,
-    after: data.action === 'delete' ? null : after,
+    after: isRemoval(data.action) ? null : after,
     detail: typeof data.detail === 'string' ? data.detail : '',
     reason: typeof data.reason === 'string' ? data.reason : '',
     userName: typeof data.userName === 'string' ? data.userName : 'Unknown',

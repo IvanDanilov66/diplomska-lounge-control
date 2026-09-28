@@ -1,9 +1,12 @@
 import type { SaleChanges } from '../utils/saleEdit';
 
+// Changes that take played time away: shortening a timer or removing a
+// finished timer item from a tab.
 export type TimerAuditAction =
   | 'timer-stop'
   | 'timer-remove-time'
-  | 'timer-start-later';
+  | 'timer-start-later'
+  | 'tab-item-remove';
 
 export type AuditAction = 'edit' | 'delete' | TimerAuditAction;
 

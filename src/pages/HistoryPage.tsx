@@ -22,6 +22,10 @@ const actionBadges: Record<AuditAction, { label: string; className: string }> =
       label: 'Start moved',
       className: 'bg-warning/20 text-warning',
     },
+    'tab-item-remove': {
+      label: 'Removed from tab',
+      className: 'bg-danger/20 text-danger',
+    },
   };
 
 function ChangeCell({ entry }: { entry: AuditEntry }) {
@@ -47,8 +51,8 @@ export default function HistoryPage() {
     <Panel>
       <h2 className="mb-2 text-2xl font-semibold">History</h2>
       <p className="mb-4 text-muted">
-        Every edited or deleted sale and every shortened timer, newest first.
-        Entries can never be changed.
+        Every edited or deleted sale, every shortened timer and every timer
+        removed from a tab, newest first. Entries can never be changed.
       </p>
 
       <FormError message={log.error ?? ''} />

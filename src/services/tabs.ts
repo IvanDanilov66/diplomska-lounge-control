@@ -7,12 +7,21 @@ import {
   orderBy,
   query,
   runTransaction,
+  serverTimestamp,
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import type { Product } from '../types/product';
 import type { Tab } from '../types/tab';
-import { createProductTabItem, parseTab, tabItemToSale } from '../utils/tab';
+import {
+  createProductTabItem,
+  createTabItemRemovalEntry,
+  getTabItemRemovalId,
+  needsRemovalReason,
+  parseTab,
+  tabItemToSale,
+} from '../utils/tab';
 import { OutOfStockError } from './sales';
+import { ReasonRequiredError, type TimerLog } from './stations';
 
 const tabsRef = collection(db, 'tabs');
 
@@ -77,6 +86,7 @@ export async function addProductToTab(
 export async function removeTabItem(
   tabId: string,
   itemId: string,
+  log: TimerLog | null = null,
 ): Promise<void> {
   const tabRef = doc(db, 'tabs', tabId);
 
@@ -89,6 +99,7 @@ export async function removeTabItem(
 
     const item = tab.items.find((i) => i.id === itemId);
     if (!item) return;
+    if (needsRemovalReason(item) && !log) throw new ReasonRequiredError();
 
     const productRef = item.productId
       ? doc(db, 'products', item.productId)
@@ -100,6 +111,14 @@ export async function removeTabItem(
 
     if (productRef && typeof stock === 'number') {
       transaction.update(productRef, { stock: stock + 1 });
+    }
+    if (log) {
+      transaction.set(doc(db, 'auditLog', getTabItemRemovalId(tab, item)), {
+        ...createTabItemRemovalEntry(tab, item, log.reason),
+        userId: log.user.uid,
+        userName: log.user.displayName,
+        at: serverTimestamp(),
+      });
     }
     transaction.update(tabRef, {
       items: tab.items.filter((i) => i.id !== itemId),

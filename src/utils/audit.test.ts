@@ -46,6 +46,17 @@ describe('parseAuditEntry', () => {
     expect(entry?.detail).toBe('Removed 10 min');
   });
 
+  it('reads a removed tab item, which has no "after"', () => {
+    const entry = parseAuditEntry('t1_i1_removed', {
+      ...editData,
+      action: 'tab-item-remove',
+      after: null,
+      detail: "Removed from Marko's tab",
+    });
+    expect(entry?.action).toBe('tab-item-remove');
+    expect(entry?.after).toBeNull();
+  });
+
   it('reads a delete, which has no "after"', () => {
     const entry = parseAuditEntry('s1_deleted', {
       ...editData,

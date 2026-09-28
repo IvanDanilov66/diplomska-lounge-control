@@ -6,10 +6,14 @@ import Button from '../components/ui/Button';
 import { buttonClasses } from '../components/ui/buttonClasses';
 import FormError from '../components/ui/FormError';
 import Panel from '../components/ui/Panel';
+import ReasonDialog, {
+  type ReasonRequest,
+} from '../components/ui/ReasonDialog';
 import { Table, Td, Th } from '../components/ui/Table';
 import { useProducts } from '../hooks/useProducts';
 import { useTabs } from '../hooks/useTabs';
 import { OutOfStockError } from '../services/sales';
+import { ReasonRequiredError } from '../services/stations';
 import {
   addProductToTab,
   checkoutTab,
@@ -19,7 +23,7 @@ import {
 import type { Product } from '../types/product';
 import type { TabItem } from '../types/tab';
 import { formatAmount } from '../utils/money';
-import { getTabTotal } from '../utils/tab';
+import { getTabTotal, needsRemovalReason } from '../utils/tab';
 import { formatClockTime } from '../utils/time';
 
 export default function TabDetailPage() {
@@ -30,6 +34,9 @@ export default function TabDetailPage() {
   const products = useProducts();
   const [error, setError] = useState('');
   const [isBusy, setIsBusy] = useState(false);
+  const [reasonRequest, setReasonRequest] = useState<ReasonRequest | null>(
+    null,
+  );
 
   const tab = tabs.data.find((t) => t.id === tabId);
 
@@ -62,7 +69,11 @@ export default function TabDetailPage() {
       await action();
     } catch (err) {
       console.error(err);
-      setError(err instanceof OutOfStockError ? err.message : failMessage);
+      setError(
+        err instanceof OutOfStockError || err instanceof ReasonRequiredError
+          ? err.message
+          : failMessage,
+      );
     } finally {
       setIsBusy(false);
     }
@@ -76,6 +87,17 @@ export default function TabDetailPage() {
   }
 
   function handleRemoveItem(item: TabItem) {
+    if (needsRemovalReason(item)) {
+      setReasonRequest({
+        title: `Remove ${item.label}`,
+        message: `${formatAmount(item.price)} MKD of played time will be removed from ${currentTab.customerName}'s tab. This is saved in the history.`,
+        confirmLabel: 'Remove',
+        onConfirm: (reason) =>
+          removeTabItem(currentTab.id, item.id, { reason, user }),
+      });
+      return;
+    }
+
     run(
       () => removeTabItem(currentTab.id, item.id),
       `Could not remove ${item.label}.`,
@@ -203,6 +225,12 @@ export default function TabDetailPage() {
           </Button>
         </div>
       </div>
+
+      <ReasonDialog
+        request={reasonRequest}
+        reasonRequired={user.role === 'employee'}
+        onClose={() => setReasonRequest(null)}
+      />
     </Panel>
   );
 }

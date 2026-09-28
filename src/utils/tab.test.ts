@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { Tab, TabItem } from '../types/tab';
 import {
   createProductTabItem,
+  createTabItemRemovalEntry,
+  getTabItemRemovalId,
   getTabTotal,
+  needsRemovalReason,
   parseTab,
   parseTabItem,
   tabItemToSale,
@@ -110,5 +113,46 @@ describe('parseTab', () => {
 
   it('rejects a tab without a list of items', () => {
     expect(parseTab('t1', { customerName: 'Ana' })).toBeNull();
+  });
+});
+
+describe('removing a timer item from a tab', () => {
+  const timerItem: TabItem = {
+    ...makeItem(100),
+    id: 'i1',
+    label: 'VR 1 - 30m',
+    category: 'VR',
+    durationMinutes: 30,
+    stationId: 'vr1',
+  };
+
+  it('needs a reason for a timer item, not for a drink', () => {
+    expect(needsRemovalReason(timerItem)).toBe(true);
+    expect(needsRemovalReason(makeItem(100))).toBe(false);
+  });
+
+  it('gives the history entry an id made of the tab and the item', () => {
+    expect(getTabItemRemovalId(makeTab([timerItem]), timerItem)).toBe(
+      't_i1_removed',
+    );
+  });
+
+  it('creates the history entry with the removed price', () => {
+    expect(
+      createTabItemRemovalEntry(
+        makeTab([timerItem]),
+        timerItem,
+        'Customer did not play',
+      ),
+    ).toEqual({
+      action: 'tab-item-remove',
+      saleId: 't_i1',
+      saleLabel: 'VR 1 - 30m',
+      businessDate: '2026-09-28',
+      before: { amount: 100, durationMinutes: 30 },
+      after: null,
+      detail: "Removed from Marko's tab",
+      reason: 'Customer did not play',
+    });
   });
 });

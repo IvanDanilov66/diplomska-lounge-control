@@ -158,7 +158,7 @@ service cloud.firestore {
     }
 
     function isTimerAuditAction(action) {
-      return action in ['timer-stop', 'timer-remove-time', 'timer-start-later'];
+      return action in ['timer-stop', 'timer-remove-time', 'timer-start-later', 'tab-item-remove'];
     }
 
     function isValidTimerAuditEntry(entry) {

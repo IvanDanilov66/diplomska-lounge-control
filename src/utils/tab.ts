@@ -1,3 +1,4 @@
+import type { TimerAuditAction } from '../types/audit';
 import type { Product } from '../types/product';
 import type { NewSale, SaleCategory } from '../types/sale';
 import type { Tab, TabItem } from '../types/tab';
@@ -97,5 +98,32 @@ export function tabItemToSale(item: TabItem, customerName: string): NewSale {
     stationId: item.stationId,
     productId: item.productId,
     customerName,
+  };
+}
+
+export function needsRemovalReason(item: TabItem): boolean {
+  return item.stationId !== null;
+}
+
+export function getTabItemRemovalId(tab: Tab, item: TabItem): string {
+  return `${tab.id}_${item.id}_removed`;
+}
+
+export function createTabItemRemovalEntry(
+  tab: Tab,
+  item: TabItem,
+  reason: string,
+) {
+  const action: TimerAuditAction = 'tab-item-remove';
+
+  return {
+    action,
+    saleId: `${tab.id}_${item.id}`,
+    saleLabel: item.label,
+    businessDate: getBusinessDate(new Date(item.startedAt)),
+    before: { amount: item.price, durationMinutes: item.durationMinutes },
+    after: null,
+    detail: `Removed from ${tab.customerName}'s tab`,
+    reason,
   };
 }
