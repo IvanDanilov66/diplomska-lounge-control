@@ -64,6 +64,7 @@ export default function StationsPage() {
     stationId: string;
     startedAt: number;
     amount: number;
+    reason?: string;
   } | null>(null);
   const endingSessions = useRef(new Set<string>());
   const paidEnded = useRef(new Set<string>());
@@ -132,6 +133,25 @@ export default function StationsPage() {
 
     if (isStoppedEarly(session, at)) {
       const minutesLeft = Math.ceil(getRemainingMs(session, at) / 60_000);
+
+      if (!session.paid && session.tabId == null) {
+        // Unpaid + stopped early: take the money after the staff confirms the reason.
+        change(station, (s, n) => s && pause(s, n));
+        setReasonRequest({
+          title: `Stop ${station.name} early`,
+          message: `${station.name} still has ${minutesLeft} min left. The planned time is still billed. This is saved in the history.`,
+          confirmLabel: 'Stop',
+          onConfirm: async (reason) =>
+            setPaidEnd({
+              stationId: station.id,
+              startedAt: session.startedAt,
+              amount: calculateTimePrice(getBilledMinutes(session, at), station.pricePerMinute),
+              reason,
+            }),
+        });
+        return;
+      }
+
       setReasonRequest({
         title: `Stop ${station.name} early`,
         message: `${station.name} still has ${minutesLeft} min left. The planned time is still billed. This is saved in the history.`,
@@ -142,6 +162,16 @@ export default function StationsPage() {
             user,
           }),
       });
+      return;
+    }
+
+    // Sessions linked to a customer tab bill at checkout, so stop needs no money prompt.
+    if (session.tabId != null) {
+      if (!window.confirm(`Stop ${station.name}?`)) return;
+
+      endSession(station.id, session.startedAt, at, user).catch((err) =>
+        showError(err, `Could not stop the timer.`),
+      );
       return;
     }
 
@@ -180,7 +210,7 @@ export default function StationsPage() {
       startedAt,
       serverNow(),
       user,
-      shouldLog ? { reason: 'Payment collected', user } : null,
+      shouldLog ? { reason: paidEnd.reason ?? 'Payment collected', user } : null,
     ).catch((err) => {
       console.error(err);
       setError('Could not stop the timer.');

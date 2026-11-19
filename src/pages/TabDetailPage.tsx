@@ -12,6 +12,7 @@ import ReasonDialog, {
 import { Table, Td, Th } from '../components/ui/Table';
 import { useProducts } from '../hooks/useProducts';
 import { useTabs } from '../hooks/useTabs';
+import PaidSessionDialog from '../components/stations/PaidSessionDialog';
 import { OutOfStockError } from '../services/sales';
 import { ReasonRequiredError } from '../services/stations';
 import {
@@ -37,6 +38,7 @@ export default function TabDetailPage() {
   const [reasonRequest, setReasonRequest] = useState<ReasonRequest | null>(
     null,
   );
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
 
   const tab = tabs.data.find((t) => t.id === tabId);
 
@@ -114,18 +116,13 @@ export default function TabDetailPage() {
     }, 'Could not delete the tab.');
   }
 
-  function handleCheckout() {
-    if (
-      !window.confirm(
-        `Checkout ${currentTab.customerName}: ${formatAmount(total)} MKD?`,
-      )
-    )
-      return;
+  async function handleCheckout() {
+    setCheckoutOpen(true);
+  }
 
-    run(async () => {
-      await checkoutTab(currentTab.id, user.uid);
-      navigate('/tabs');
-    }, 'Could not check out the tab.');
+  async function handleCheckoutConfirm() {
+    await checkoutTab(currentTab.id, user.uid);
+    navigate('/tabs');
   }
 
   return (
@@ -230,6 +227,12 @@ export default function TabDetailPage() {
         request={reasonRequest}
         reasonRequired={user.role === 'employee'}
         onClose={() => setReasonRequest(null)}
+      />
+      <PaidSessionDialog
+        open={checkoutOpen}
+        amount={total}
+        onClose={() => setCheckoutOpen(false)}
+        onConfirm={handleCheckoutConfirm}
       />
     </Panel>
   );
