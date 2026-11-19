@@ -1,4 +1,4 @@
-import { Pause, Play, Plus, Square } from 'lucide-react';
+import { Pause, Play, Plus, Square, Zap } from 'lucide-react';
 import { useState } from 'react';
 import type { Station, TimerView } from '../../types/station';
 import type { Tab } from '../../types/tab';
@@ -13,13 +13,14 @@ import Select from '../ui/Select';
 import StatusBadge from './StatusBadge';
 
 export type StationActions = {
-  addMinutes: (minutes: number, tabId: string | null) => void;
+  addMinutes: (minutes: number, tabId: string | null, paid?: boolean) => void;
   startStopwatch: (tabId: string | null) => void;
   pause: () => void;
   resume: () => void;
   stop: () => void;
   setStartTime: (time: string) => void;
   selectTab: (tabId: string | null) => void;
+  setPaid: (paid: boolean) => void;
 };
 
 type StationCardProps = {
@@ -43,6 +44,8 @@ export default function StationCard({
 
   const status = getStationStatus(timer);
   const hasSession = timer.mode !== null;
+  const sessionPaid = station.session?.paid ?? false;
+  const showPaidToggle = timer.mode === 'countdown' && hasSession;
   const selectedTabId = hasSession ? (timer.tabId ?? '') : idleTabId;
   const tabForNewSession = idleTabId || null;
   const totalPrice = calculateTimePrice(
@@ -54,7 +57,7 @@ export default function StationCard({
     const minutes = Number(customMinutes);
     if (!Number.isInteger(minutes) || minutes === 0) return;
 
-    actions.addMinutes(minutes, tabForNewSession);
+    actions.addMinutes(minutes, tabForNewSession, true);
     setCustomMinutes('');
   }
 
@@ -100,7 +103,7 @@ export default function StationCard({
             key={minutes}
             variant="ghost"
             size="sm"
-            onClick={() => actions.addMinutes(minutes, tabForNewSession)}
+            onClick={() => actions.addMinutes(minutes, tabForNewSession, true)}
           >
             +{minutes}m
           </Button>
@@ -127,18 +130,19 @@ export default function StationCard({
         </Button>
       </div>
 
-      {timer.isRunning && (
+      {hasSession && (
         <div className="flex gap-2">
           <Input
             type="time"
             aria-label="Exact start time"
             value={startTime}
             onChange={(e) => setStartTime(e.target.value)}
+            disabled={!timer.isRunning}
           />
           <Button
             className="shrink-0"
             onClick={handleSetStart}
-            disabled={!startTime}
+            disabled={!startTime || !timer.isRunning}
           >
             Set start
           </Button>
@@ -166,6 +170,25 @@ export default function StationCard({
       </div>
 
       <div className="flex flex-col gap-2">
+        {showPaidToggle && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="self-start"
+            onClick={() => actions.setPaid(!sessionPaid)}
+            aria-pressed={sessionPaid}
+          >
+            {sessionPaid ? (
+              <span className="flex items-center gap-1 text-success">
+                <Zap size={14} /> Paid
+              </span>
+            ) : (
+              <span className="flex items-center gap-1 text-danger">
+                <Zap size={14} /> Unpaid
+              </span>
+            )}
+          </Button>
+        )}
         {!hasSession && (
           <Button
             variant="success"

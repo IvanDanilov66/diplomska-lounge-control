@@ -89,6 +89,7 @@ export function addMinutes(
   minutes: number,
   now: number,
   tabId: string | null,
+  paid = false,
 ): StationSession | null {
   if (!session) {
     if (minutes <= 0) return null;
@@ -101,6 +102,7 @@ export function addMinutes(
       elapsedMs: 0,
       tabId,
       logCount: 0,
+      paid,
     };
   }
 
@@ -121,6 +123,7 @@ export function addMinutes(
 export function startStopwatch(
   now: number,
   tabId: string | null,
+  paid = false,
 ): StationSession {
   return {
     mode: 'stopwatch',
@@ -130,6 +133,7 @@ export function startStopwatch(
     elapsedMs: 0,
     tabId,
     logCount: 0,
+    paid,
   };
 }
 
@@ -349,5 +353,6 @@ export function parseSession(value: unknown): StationSession | null {
     elapsedMs: data.elapsedMs,
     tabId: typeof data.tabId === 'string' ? data.tabId : null,
     logCount: typeof data.logCount === 'number' ? data.logCount : 0,
+    paid: typeof data.paid === 'boolean' ? data.paid : false,
   };
 }

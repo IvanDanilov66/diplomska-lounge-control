@@ -9,11 +9,13 @@ import FormError from '../components/ui/FormError';
 import ReasonDialog, {
   type ReasonRequest,
 } from '../components/ui/ReasonDialog';
+import PaidSessionDialog from '../components/stations/PaidSessionDialog';
 import { useServerNow } from '../hooks/useServerNow';
 import { useStations } from '../hooks/useStations';
 import { useTabs } from '../hooks/useTabs';
-import { useTimerSounds } from '../hooks/useTimerSounds';
+import { useTimerSound } from '../contexts/TimerSoundContext';
 import { serverNow } from '../services/serverClock';
+import { calculateTimePrice } from '../utils/pricing';
 import {
   changeSession,
   endSession,
@@ -34,6 +36,7 @@ import {
   setSessionTab,
   setStartTime,
   startStopwatch,
+  getBilledMinutes,
 } from '../utils/timer';
 
 function scrollToStation(stationId: string) {
@@ -52,12 +55,18 @@ export default function StationsPage() {
   const stations = useStations();
   const tabs = useTabs();
   const now = useServerNow();
-  const { soundOn, toggleSound } = useTimerSounds(stations.data, now);
+  const { soundOn, toggleSound } = useTimerSound();
   const [error, setError] = useState('');
   const [reasonRequest, setReasonRequest] = useState<ReasonRequest | null>(
     null,
   );
+  const [paidEnd, setPaidEnd] = useState<{
+    stationId: string;
+    startedAt: number;
+    amount: number;
+  } | null>(null);
   const endingSessions = useRef(new Set<string>());
+  const paidEnded = useRef(new Set<string>());
 
   const reasonRequired = user.role === 'employee';
 
@@ -69,11 +78,14 @@ export default function StationsPage() {
       const key = `${station.id}_${session.startedAt}`;
       if (endingSessions.current.has(key)) continue;
 
-      endingSessions.current.add(key);
-      endSession(station.id, session.startedAt, now, user).catch((err) => {
-        console.error(err);
-        endingSessions.current.delete(key);
-      });
+      if (session.paid) {
+        endingSessions.current.add(key);
+        endSession(station.id, session.startedAt, now, user).catch((err) => {
+          console.error(err);
+          endingSessions.current.delete(key);
+        });
+      }
+      // Unpaid sessions wait for the staff to press Stop, which opens the payment dialog.
     }
   }, [now, stations.data, user]);
 
@@ -133,6 +145,17 @@ export default function StationsPage() {
       return;
     }
 
+    if (!session.paid) {
+      // Unpaid sessions collect the money before closing; freeze the timer while the dialog is open.
+      change(station, (s, n) => s && pause(s, n));
+      setPaidEnd({
+        stationId: station.id,
+        startedAt: session.startedAt,
+        amount: calculateTimePrice(getBilledMinutes(session, at), station.pricePerMinute),
+      });
+      return;
+    }
+
     if (!window.confirm(`Stop ${station.name}?`)) return;
 
     endSession(station.id, session.startedAt, at, user).catch((err) =>
@@ -140,12 +163,38 @@ export default function StationsPage() {
     );
   }
 
+  async function confirmPaidEnd() {
+    if (!paidEnd) return;
+
+    const stationId = paidEnd.stationId;
+    const startedAt = paidEnd.startedAt;
+    setPaidEnd(null);
+    paidEnded.current.delete(`${stationId}_${startedAt}`);
+
+    const station = stations.data.find((s) => s.id === stationId);
+    const session = station?.session;
+    const shouldLog = session != null && isStoppedEarly(session, serverNow());
+
+    await endSession(
+      stationId,
+      startedAt,
+      serverNow(),
+      user,
+      shouldLog ? { reason: 'Payment collected', user } : null,
+    ).catch((err) => {
+      console.error(err);
+      setError('Could not stop the timer.');
+    });
+  }
+
   function actionsFor(station: Station): StationActions {
     return {
-      addMinutes: (minutes, tabId) =>
-        change(station, (s, n) => addMinutes(s, minutes, n, tabId)),
+      addMinutes: (minutes, tabId, paid) =>
+        change(station, (s, n) => addMinutes(s, minutes, n, tabId, paid)),
       startStopwatch: (tabId) =>
         change(station, (s, n) => s ?? startStopwatch(n, tabId)),
+      setPaid: (paid: boolean) =>
+        change(station, (s) => (s ? { ...s, paid } : s)),
       pause: () => change(station, (s, n) => s && pause(s, n)),
       resume: () => change(station, (s, n) => s && resume(s, n)),
       selectTab: (tabId) =>
@@ -226,6 +275,13 @@ export default function StationsPage() {
         request={reasonRequest}
         reasonRequired={reasonRequired}
         onClose={() => setReasonRequest(null)}
+      />
+      <PaidSessionDialog
+        key={paidEnd ? `${paidEnd.stationId}_${paidEnd.startedAt}` : 'payment'}
+        open={paidEnd !== null}
+        amount={paidEnd?.amount ?? 0}
+        onClose={() => setPaidEnd(null)}
+        onConfirm={confirmPaidEnd}
       />
     </>
   );

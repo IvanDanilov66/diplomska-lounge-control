@@ -13,6 +13,7 @@ import Input from '../components/ui/Input';
 import Panel from '../components/ui/Panel';
 import { useBirthdays } from '../hooks/useBirthdays';
 import { useProducts } from '../hooks/useProducts';
+import { useAllSales } from '../hooks/useAllSales';
 import { useSalesForDate } from '../hooks/useSalesForDate';
 import { useServerNow } from '../hooks/useServerNow';
 import { useStations } from '../hooks/useStations';
@@ -52,6 +53,7 @@ export default function RevenuePage() {
   const dayRange = getBusinessDayRange(selectedDate);
 
   const sales = useSalesForDate(selectedDate);
+  const allSales = useAllSales();
   const birthdays = useBirthdays(dayRange.start, dayRange.end);
   const stations = useStations();
   const products = useProducts();
@@ -119,6 +121,14 @@ export default function RevenuePage() {
     );
   }
 
+  function handleExportAll() {
+    downloadTextFile(
+      'revenue-all.csv',
+      salesToCsv(allSales.data),
+      'text/csv;charset=utf-8',
+    );
+  }
+
   return (
     <Panel>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
@@ -142,6 +152,15 @@ export default function RevenuePage() {
           >
             <Download size={16} /> Export CSV
           </Button>
+          {isAdmin && (
+            <Button
+              size="sm"
+              onClick={handleExportAll}
+              disabled={allSales.data.length === 0}
+            >
+              <Download size={16} /> Export all days
+            </Button>
+          )}
         </div>
       </div>
 

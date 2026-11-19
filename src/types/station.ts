@@ -10,6 +10,7 @@ export type StationSession = {
   elapsedMs: number;
   tabId: string | null;
   logCount: number;
+  paid?: boolean;
 };
 
 export type Station = {
