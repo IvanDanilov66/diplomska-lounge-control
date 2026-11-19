@@ -203,6 +203,26 @@ describe('sales: editing and deleting need a history entry', () => {
   it('refuses a delete without a history entry', async () => {
     await assertFails(deleteDoc(doc(employeeDb(), 'sales/today1')));
   });
+
+  it('lets an admin edit a sale without a history entry', async () => {
+    const db = adminDb();
+
+    await assertSucceeds(
+      writeBatch(db)
+        .update(doc(db, 'sales/today1'), {
+          amount: 0,
+          durationMinutes: 0,
+          editCount: 1,
+        })
+        .commit(),
+    );
+  });
+
+  it('lets an admin delete a sale without a history entry', async () => {
+    const db = adminDb();
+
+    await assertSucceeds(deleteDoc(doc(db, 'sales/today1')));
+  });
 });
 
 describe('history (auditLog)', () => {

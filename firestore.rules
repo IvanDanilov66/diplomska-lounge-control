@@ -122,10 +122,11 @@ service cloud.firestore {
     function isValidSession(session) {
       return session == null || (
         session is map
-        && session.keys().hasAll(['mode', 'startedAt', 'plannedMinutes', 'runningSince', 'elapsedMs', 'tabId'])
+        && session.keys().hasAll(['mode', 'startedAt', 'plannedMinutes', 'runningSince', 'elapsedMs', 'tabId', 'paid'])
         && session.keys().hasOnly(['mode', 'startedAt', 'plannedMinutes', 'runningSince', 'elapsedMs', 'tabId',
-                                   'logCount'])
+                                   'logCount', 'paid'])
         && session.get('logCount', 0) is int
+        && session.get('paid', false) is bool
         && session.mode in ['countdown', 'stopwatch']
         && session.startedAt is int
         && session.plannedMinutes is int && session.plannedMinutes >= 0 && session.plannedMinutes <= 1440
@@ -203,6 +204,16 @@ service cloud.firestore {
         && after.durationMinutes is int && after.durationMinutes >= 0
         && after.editCount == resource.data.get('editCount', 0) + 1
         && existsAfter(auditDoc(saleId + '_' + string(after.editCount)));
+    }
+
+    // Admins may edit a sale without a history entry: the reason is optional
+    // for them, so they are allowed to skip writing one.
+    function isValidSaleEditWithoutHistory() {
+      let after = request.resource.data;
+      return changesOnly(['amount', 'durationMinutes', 'editCount'])
+        && isValidAmount(after.amount)
+        && after.durationMinutes is int && after.durationMinutes >= 0
+        && after.editCount == resource.data.get('editCount', 0) + 1;
     }
 
     function isValidAuditEntry(entryId, entry) {
@@ -310,8 +321,14 @@ service cloud.firestore {
         && (isAdmin()
             || isOpenBusinessDate(request.resource.data.businessDate)
             || request.resource.data.source in ['timer', 'tab']);
-      allow update: if canSeeSale(resource.data) && isValidSaleEdit(saleId);
-      allow delete: if canSeeSale(resource.data) && existsAfter(auditDoc(saleId + '_deleted'));
+      allow update: if canSeeSale(resource.data) && (
+      isStaff() && isValidSaleEdit(saleId)
+      || isAdmin() && isValidSaleEditWithoutHistory()
+    );
+      allow delete: if canSeeSale(resource.data) && (
+      existsAfter(auditDoc(saleId + '_deleted'))
+      || isAdmin()
+    );
     }
 
     match /tabs/{tabId} {
