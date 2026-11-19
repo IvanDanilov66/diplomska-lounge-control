@@ -27,6 +27,7 @@ import {
   sessionToTabItem,
 } from '../utils/timer';
 import { serverNow } from './serverClock';
+import { hasReason } from '../utils/saleEdit';
 
 const stationsRef = collection(db, 'stations');
 
@@ -126,7 +127,9 @@ export async function changeSession(
 
       const logged = { ...next, logCount: before.logCount + 1 };
       transaction.update(stationRef, { session: logged });
-      writeTimerAudit(transaction, station, before, logged, now, log);
+      if (hasReason(log.reason)) {
+        writeTimerAudit(transaction, station, before, logged, now, log);
+      }
       return;
     }
 
@@ -181,7 +184,7 @@ export async function endSession(
       }
     }
 
-    if (stoppedEarly && log) {
+    if (stoppedEarly && log && hasReason(log.reason)) {
       writeTimerAudit(transaction, station, session, null, now, log);
     }
 

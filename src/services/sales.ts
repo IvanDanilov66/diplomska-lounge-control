@@ -3,6 +3,7 @@ import {
   collection,
   doc,
   onSnapshot,
+  orderBy,
   query,
   runTransaction,
   serverTimestamp,
@@ -12,7 +13,7 @@ import { db } from '../lib/firebase';
 import type { NewSale, Sale } from '../types/sale';
 import type { AppUser } from '../types/user';
 import { parseSale } from '../utils/parsers';
-import type { SaleChanges } from '../utils/saleEdit';
+import { hasReason, type SaleChanges } from '../utils/saleEdit';
 
 const salesRef = collection(db, 'sales');
 
@@ -30,6 +31,23 @@ export function subscribeToSalesForDate(
 ) {
   return onSnapshot(
     query(salesRef, where('businessDate', '==', businessDate)),
+    (snapshot) => {
+      onData(
+        snapshot.docs
+          .map((d) => parseSale(d.id, d.data()))
+          .filter((sale) => sale !== null),
+      );
+    },
+    onError,
+  );
+}
+
+export function subscribeToAllSales(
+  onData: (sales: Sale[]) => void,
+  onError: (error: Error) => void,
+) {
+  return onSnapshot(
+    query(salesRef, orderBy('endedAt', 'desc')),
     (snapshot) => {
       onData(
         snapshot.docs
@@ -85,21 +103,23 @@ export async function editSale(
       (typeof current.editCount === 'number' ? current.editCount : 0) + 1;
 
     transaction.update(saleRef, { ...changes, editCount });
-    transaction.set(doc(db, 'auditLog', `${sale.id}_${editCount}`), {
-      action: 'edit',
-      saleId: sale.id,
-      saleLabel: current.label,
-      businessDate: current.businessDate,
-      before: {
-        amount: current.amount,
-        durationMinutes: current.durationMinutes ?? 0,
-      },
-      after: changes,
-      reason,
-      userId: editor.uid,
-      userName: editor.displayName,
-      at: serverTimestamp(),
-    });
+    if (hasReason(reason)) {
+      transaction.set(doc(db, 'auditLog', `${sale.id}_${editCount}`), {
+        action: 'edit',
+        saleId: sale.id,
+        saleLabel: current.label,
+        businessDate: current.businessDate,
+        before: {
+          amount: current.amount,
+          durationMinutes: current.durationMinutes ?? 0,
+        },
+        after: changes,
+        reason,
+        userId: editor.uid,
+        userName: editor.displayName,
+        at: serverTimestamp(),
+      });
+    }
   });
 }
 
@@ -132,20 +152,22 @@ export async function deleteSale(
     }
 
     transaction.delete(saleRef);
-    transaction.set(doc(db, 'auditLog', `${sale.id}_deleted`), {
-      action: 'delete',
-      saleId: sale.id,
-      saleLabel: current.label,
-      businessDate: current.businessDate,
-      before: {
-        amount: current.amount,
-        durationMinutes: current.durationMinutes ?? 0,
-      },
-      after: null,
-      reason,
-      userId: editor.uid,
-      userName: editor.displayName,
-      at: serverTimestamp(),
-    });
+    if (hasReason(reason)) {
+      transaction.set(doc(db, 'auditLog', `${sale.id}_deleted`), {
+        action: 'delete',
+        saleId: sale.id,
+        saleLabel: current.label,
+        businessDate: current.businessDate,
+        before: {
+          amount: current.amount,
+          durationMinutes: current.durationMinutes ?? 0,
+        },
+        after: null,
+        reason,
+        userId: editor.uid,
+        userName: editor.displayName,
+        at: serverTimestamp(),
+      });
+    }
   });
 }

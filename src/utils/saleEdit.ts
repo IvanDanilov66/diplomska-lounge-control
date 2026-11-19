@@ -6,6 +6,10 @@ export type SaleChanges = {
   durationMinutes: number;
 };
 
+export function hasReason(reason: string): boolean {
+  return reason.trim().length > 0;
+}
+
 export function validateReason(
   reason: string,
   required: boolean,

@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { validateReason, validateSaleEdit } from './saleEdit';
+import { hasReason, validateReason, validateSaleEdit } from './saleEdit';
+
+describe('hasReason', () => {
+  it('accepts a real reason', () => {
+    expect(hasReason('Console froze')).toBe(true);
+  });
+
+  it('rejects an empty reason', () => {
+    expect(hasReason('')).toBe(false);
+  });
+
+  it('does not count spaces as a reason', () => {
+    expect(hasReason('   ')).toBe(false);
+  });
+});
 
 describe('validateReason', () => {
   it('accepts an empty reason when it is optional', () => {

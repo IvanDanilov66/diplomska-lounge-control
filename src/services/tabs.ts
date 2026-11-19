@@ -22,6 +22,7 @@ import {
 } from '../utils/tab';
 import { OutOfStockError } from './sales';
 import { ReasonRequiredError, type TimerLog } from './stations';
+import { hasReason } from '../utils/saleEdit';
 
 const tabsRef = collection(db, 'tabs');
 
@@ -112,7 +113,7 @@ export async function removeTabItem(
     if (productRef && typeof stock === 'number') {
       transaction.update(productRef, { stock: stock + 1 });
     }
-    if (log) {
+    if (log && hasReason(log.reason)) {
       transaction.set(doc(db, 'auditLog', getTabItemRemovalId(tab, item)), {
         ...createTabItemRemovalEntry(tab, item, log.reason),
         userId: log.user.uid,
