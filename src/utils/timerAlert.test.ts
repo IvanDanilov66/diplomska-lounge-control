@@ -42,8 +42,17 @@ describe('getTimerAlert', () => {
     expect(getTimerAlert(countdown(1), idle)).toBe('end');
   });
 
-  it('stays quiet when someone stops the timer early', () => {
-    expect(getTimerAlert(countdown(300), idle)).toBeNull();
+  it('plays the end tone when someone stops the timer early', () => {
+    expect(getTimerAlert(countdown(300), idle)).toBe('end');
+  });
+
+  it('plays the end tone when a stopwatch is stopped', () => {
+    expect(
+      getTimerAlert(
+        { mode: 'stopwatch', isRunning: true, seconds: 42, billedMinutes: 42, tabId: null },
+        idle,
+      ),
+    ).toBe('end');
   });
 
   it('stays quiet when time is added in the last seconds', () => {

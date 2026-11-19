@@ -13,6 +13,7 @@ import { useCurrentUser } from '../auth/AuthContext';
 import { logOut } from '../auth/authService';
 import Button from '../components/ui/Button';
 import { buttonClasses } from '../components/ui/buttonClasses';
+import TimerSoundProvider from '../contexts/TimerSoundProvider';
 
 const navItems = [
   { to: '/tabs', label: 'Customer Tabs', icon: Users, adminOnly: false },
@@ -72,7 +73,9 @@ export default function AppLayout() {
         <Suspense
           fallback={<p className="p-8 text-center text-muted">Loading…</p>}
         >
-          <Outlet />
+          <TimerSoundProvider>
+            <Outlet />
+          </TimerSoundProvider>
         </Suspense>
       </main>
     </>
