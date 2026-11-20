@@ -33,7 +33,6 @@ import {
   pause,
   resolveStartTime,
   resume,
-  setSessionTab,
   setStartTime,
   startStopwatch,
   getBilledMinutes,
@@ -220,7 +219,7 @@ export default function StationsPage() {
   function actionsFor(station: Station): StationActions {
     return {
       addMinutes: (minutes, tabId, paid) =>
-        change(station, (s, n) => addMinutes(s, minutes, n, tabId, paid)),
+        change(station, (s, n) => addMinutes(s, minutes, n, tabId, tabId ? false : paid)),
       startStopwatch: (tabId) =>
         change(station, (s, n) => s ?? startStopwatch(n, tabId)),
       setPaid: (paid: boolean) =>
@@ -228,7 +227,7 @@ export default function StationsPage() {
       pause: () => change(station, (s, n) => s && pause(s, n)),
       resume: () => change(station, (s, n) => s && resume(s, n)),
       selectTab: (tabId) =>
-        change(station, (s) => s && setSessionTab(s, tabId)),
+        change(station, (s) => (s ? { ...s, tabId, paid: false } : s)),
       setStartTime: (time) => {
         const startedAt = resolveStartTime(time, serverNow());
         if (startedAt !== null)

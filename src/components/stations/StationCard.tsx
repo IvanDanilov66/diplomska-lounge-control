@@ -57,7 +57,7 @@ export default function StationCard({
     const minutes = Number(customMinutes);
     if (!Number.isInteger(minutes) || minutes === 0) return;
 
-    actions.addMinutes(minutes, tabForNewSession, true);
+    actions.addMinutes(minutes, tabForNewSession, tabForNewSession ? false : true);
     setCustomMinutes('');
   }
 
@@ -103,7 +103,9 @@ export default function StationCard({
             key={minutes}
             variant="ghost"
             size="sm"
-            onClick={() => actions.addMinutes(minutes, tabForNewSession, true)}
+            onClick={() =>
+              actions.addMinutes(minutes, tabForNewSession, tabForNewSession ? false : true)
+            }
           >
             +{minutes}m
           </Button>
